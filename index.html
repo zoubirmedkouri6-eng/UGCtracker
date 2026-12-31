@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>UGC tracker</title>
-<meta name="claude:search" content="A key-protected tracker for people, how many videos each has filmed, the price per video and how much each owes. You enter an access key to unlock it, then add, edit, search, sort and settle entries. Entries are encrypted with the key. Dark blue header with a clean table; a locked ledger or small CRM.">
+<meta name="claude:search" content="A key-protected tracker for people, how many videos each has filmed, the price per video and how much each owes. You enter an access key to unlock it, then add, edit, search, sort and settle entries. Marking someone paid resets their videos while the total stays. French and English. Entries are encrypted with the key. Dark blue header with a clean table; a locked ledger or small CRM.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@700&family=Red+Hat+Text:wght@400;500;700&display=swap">
 <style>
@@ -15,7 +15,7 @@ button,input,select{font:inherit;min-height:44px;border-radius:6px;border:1px so
 button{cursor:pointer;font-weight:500}button.go{background:#c90d52;border-color:#c90d52;color:#fff}button:disabled{opacity:.55;cursor:wait}
 :focus-visible{outline:3px solid #ff6fa3;outline-offset:2px}
 label{display:grid;gap:5px;font-weight:500}
-.err{color:var(--hot);font-weight:500}.in{max-width:1240px;margin:auto;padding-inline:max(16px,4vw)}
+.lang{display:inline-flex;justify-self:end}.lang button{background:transparent;color:#fff;border-color:#8794bd}.lang button:first-child{border-radius:6px 0 0 6px}.lang button:last-child{border-radius:0 6px 6px 0;border-left:0}.lang button[aria-pressed=true]{background:#fff;color:#0b1f4b}.err{color:var(--hot);font-weight:500}.in{max-width:1240px;margin:auto;padding-inline:max(16px,4vw)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style></head><body>
 <style>
@@ -26,6 +26,7 @@ label{display:grid;gap:5px;font-weight:500}
 #lock .tick{display:flex;gap:10px;align-items:center;font-weight:400}.tick input{width:22px;min-height:22px;flex:none}
 </style>
 <main id="lock"><div>
+<span class="lang" role="group" aria-label="Language"><button type="button" data-l="fr" lang="fr">FR</button><button type="button" data-l="en" lang="en">EN</button></span>
 <svg viewBox="0 0 150 60" aria-hidden="true"><path fill="#e0115f" fill-rule="evenodd" d="M30 2a28 28 0 1 0 26.500 37H92v13h12V39h9v9h12v-9h21V21H56.500A28 28 0 0 0 30 2Zm-8 16 20 12-20 12Z"/></svg>
 <h1>UGC tracker</h1>
 <p id="msg" role="status">Opening…</p>
@@ -42,7 +43,7 @@ label{display:grid;gap:5px;font-weight:500}
 <style>
 header{background:var(--band);color:#fff;padding-block:28px}
 .top{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}.top div{display:flex;flex-wrap:wrap;gap:8px}
-header button{background:transparent;color:#fff;border-color:#8794bd}
+header button:not([aria-pressed=true]){background:transparent;color:#fff;border-color:#8794bd}
 .sum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:28px}.sum b{display:block;font:700 clamp(22px,5vw,42px)/1.1 "Red Hat Display",sans-serif;overflow-wrap:anywhere}
 .tools{display:flex;flex-wrap:wrap;gap:10px;padding-block:22px}.tools input{flex:1 1 200px}
 table{width:100%;border-collapse:collapse}th{text-align:start;color:var(--soft);font-weight:500}th,td{padding:10px 8px;border-bottom:1px solid var(--line)}
@@ -50,27 +51,28 @@ td.nm{font-weight:700;overflow-wrap:anywhere}td small{display:block;font-weight:
 .step{display:inline-flex;align-items:center;gap:6px}.step button{width:44px;padding:0;font-size:20px}.step b{min-width:2.5ch;text-align:center}
 .owe{font-weight:700;color:var(--hot)}.acts{text-align:end;white-space:nowrap}
 #empty{padding:56px 0;text-align:center;display:grid;gap:14px;justify-items:center}
-#toast{position:fixed;inset-inline:16px;bottom:16px;margin:auto;width:fit-content;max-width:calc(100% - 32px);background:#0b1f4b;color:#fff;border:1px solid #8794bd;border-radius:8px;padding:8px 14px;display:flex;gap:14px;align-items:center}#toast button{background:none;color:#fff;border-color:#8794bd}
+#toast{position:fixed;inset-inline:16px;bottom:16px;margin:auto;width:fit-content;max-width:calc(100% - 32px);background:#0b1f4b;color:#fff;border:1px solid #8794bd;border-radius:8px;padding:8px 14px;display:flex;gap:14px;align-items:center}#toast button{flex:none;background:none;color:#fff;border-color:#8794bd}
 dialog{border:0;border-radius:10px;background:var(--bg);color:var(--ink);width:min(440px,calc(100% - 32px));padding:24px}dialog::backdrop{background:#070f26b3}dialog form{display:grid;gap:14px}dialog input{width:100%}#fh{font-size:14px;color:var(--soft);margin-top:-8px}td .set{min-height:44px;padding:4px 0;border:0;background:none;color:var(--hot);text-decoration:underline;font-size:14px}.end{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}.end .del{margin-inline-end:auto;color:var(--hot)}
-@media(max-width:600px){thead{display:none}tr{display:grid;grid-template-columns:1fr auto;gap:8px;padding-block:14px;border-bottom:1px solid var(--line);align-items:center}td{border:0;padding:0}td.owe{text-align:end}.sum{gap:10px}}
+@media(max-width:600px){thead{display:none}tr{display:grid;grid-template-columns:1fr auto;gap:8px;padding-block:14px;border-bottom:1px solid var(--line);align-items:center}td{border:0;padding:0}td.owe{text-align:end}.sum{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.sum p:last-child{grid-column:1/-1}}
 </style>
 <main id="app" hidden>
-<header><div class="in"><div class="top"><h1>UGC tracker</h1><div><button id="backup">Back up</button><button id="rekey">Change key</button><button id="lockbtn">Lock</button></div></div>
-<div class="sum"><p><b id="sp"></b>people</p><p><b id="sv"></b>videos filmed</p><p><b id="so"></b>owed in total</p></div></div></header>
+<header><div class="in"><div class="top"><h1>UGC tracker</h1><div><button id="backup">Back up</button><button id="rekey">Change key</button><button id="lockbtn">Lock</button><span class="lang" role="group" aria-label="Language"><button type="button" data-l="fr" lang="fr">FR</button><button type="button" data-l="en" lang="en">EN</button></span></div></div>
+<div class="sum"><p><b id="sp"></b>people</p><p><b id="sv"></b>videos filmed in total</p><p><b id="so"></b>still owed in total</p></div></div></header>
 <div class="in">
 <div class="tools"><input id="q" type="search" placeholder="Search names or notes" aria-label="Search names or notes">
-<select id="sort" aria-label="Sort by"><option value="name">Name</option><option value="videos">Most videos</option><option value="owed">Owes most</option></select>
+<select id="sort" aria-label="Sort by"><option value="name">Name</option><option value="videos">Most videos to pay</option><option value="owed">Highest amount owed</option></select>
 <select id="cur" aria-label="Currency"><option>EUR</option><option>USD</option><option>CAD</option><option>MAD</option><option>GBP</option></select>
 <button class="go" id="add">Add person</button></div>
 <p class="err" id="bad" role="status"></p>
-<table id="tbl"><thead><tr><th>Name</th><th>Videos filmed</th><th>Owes</th><th></th></tr></thead><tbody id="rows"></tbody></table>
+<table id="tbl"><thead><tr><th>Name</th><th>Videos to pay</th><th>Owes</th><th></th></tr></thead><tbody id="rows"></tbody></table>
 <div id="empty"><h2 id="emptyt"></h2><p id="emptyp"></p></div>
 </div></main>
 <dialog id="dlg" aria-labelledby="dt"><form id="edit" novalidate><h2 id="dt"></h2>
 <label for="fn">Name<input id="fn" maxlength="120" autocomplete="off"></label>
 <label for="fp">Price per video<input id="fp" inputmode="decimal" autocomplete="off"></label>
-<label for="fv">Videos filmed<input id="fv" inputmode="numeric" autocomplete="off"></label>
+<label for="fv">Videos to pay<input id="fv" inputmode="numeric" autocomplete="off"></label>
 <label for="fo">Amount owed<input id="fo" inputmode="decimal" autocomplete="off" aria-describedby="fh"></label><p id="fh"></p>
+<label for="fd" id="fdl">Videos already paid<input id="fd" inputmode="numeric" autocomplete="off"></label>
 <label for="ft">Note (optional)<input id="ft" maxlength="300" autocomplete="off"></label>
 <p class="err" id="ferr" role="alert"></p>
 <div class="end"><button type="button" class="del" id="del">Delete</button><button type="button" id="cancel">Cancel</button><button class="go">Save</button></div></form></dialog>
@@ -108,17 +110,129 @@ const cloud={doc:p=>{const v=vid;return{get:async()=>{await pull();return csnap(
   set:async d=>{writes++;try{p=='vault/meta'?await rpc('ugc_import',{v,docs:{[p]:d},replace_all:false}):await rpc('ugc_set',{v,p,b:d});if(v===vid)D.set(p,d)}finally{writes++}},
   delete:async()=>{writes++;try{await rpc('ugc_delete',{v,p});if(v===vid)D.delete(p)}finally{writes++}}}},
  collection:c=>({onSnapshot:(cb,err)=>{let on=true;const f=()=>cb({docs:[...D.keys()].filter(p=>p.startsWith(c+'/')).map(csnap)});
-  const poll=async()=>{if(!on||document.hidden)return;try{await pull();if(!on)return;if(!D.has('vault/meta')){lock();$('msg').textContent='The access key was changed. Enter the new one.';return}f()}catch(e){if(on)err(e)}};
+  const poll=async()=>{if(!on||document.hidden)return;try{await pull();if(!on)return;if(!D.has('vault/meta')){lock();$('msg').say='The access key was changed. Enter the new one.';return}f()}catch(e){if(on)err(e)}};
   const t=setInterval(poll,15000);document.addEventListener('visibilitychange',poll);f();return()=>{on=false;clearInterval(t);document.removeEventListener('visibilitychange',poll);vid=null;D=new Map}}})};
 // Entries saved earlier in this browser, or from a backup file, move online on the first unlock.
 async function openCloud(key){vid=await vaultId(key);await pull();const has=D.has('vault/meta'),l=snap('vault/meta');
  if(l.exists&&(!has||restoring)){let ok=true;try{const m=l.data();await open(await kek(key,un(m.salt),m.iter),m,'vault')}catch{ok=false}
   if(!ok&&restoring)return'That key does not open the backup file.';
-  if(ok&&(!has||confirm('Replace the online entries for this key with the backup?'))){const docs={};for(const p of paths())docs[p]=snap(p).data();await rpc('ugc_import',{v:vid,docs,replace_all:has});await pull();if(D.has('vault/meta'))for(const p of paths())localStorage.removeItem(PRE+p)}
+  if(ok&&(!has||confirm(tr('Replace the online entries for this key with the backup?')))){const docs={};for(const p of paths())docs[p]=snap(p).data();await rpc('ugc_import',{v:vid,docs,replace_all:has});await pull();if(D.has('vault/meta'))for(const p of paths())localStorage.removeItem(PRE+p)}
   restoring=false}
  return D.has('vault/meta')?'':'No tracker uses this key. Check for a typo, or create a new tracker.'}
 let db=null,dk=null,meta=null,rows=new Map,stop=null,seq=0,cache=new Map,cur='MAD',editing=null,undoFn=null,tt=0,idle=0,bad=0,loaded=false;
 const pend=new Map,chain=new Map;
+// Language: page text is written in English and looked up here for French.
+const FR={
+"Opening…": "Ouverture…",
+"Access key": "Clé d'accès",
+"Unlock": "Déverrouiller",
+"Create a new tracker": "Créer un nouveau suivi",
+"Choose your access key, 8 characters or more. Keep it somewhere safe: without it, nobody can recover the entries.": "Choisissez votre clé d'accès, de 8 caractères ou plus. Gardez-la en lieu sûr : sans elle, personne ne peut récupérer les données.",
+"New access key": "Nouvelle clé d'accès",
+"Suggest a strong key": "Proposer une clé solide",
+"Copy": "Copier",
+"I have saved this key": "J'ai bien noté cette clé",
+"Create tracker": "Créer le suivi",
+"I already have a key": "J'ai déjà une clé",
+"Not connected to an online database yet, so entries stay in this browser only. Fill in config.js to change that.": "Pas encore de base de données en ligne : les données restent dans ce navigateur. Remplissez config.js pour changer cela.",
+"Restore from a backup file": "Restaurer depuis une sauvegarde",
+"Back up": "Sauvegarder",
+"Change key": "Changer la clé",
+"Lock": "Verrouiller",
+"people": "personnes",
+"videos filmed in total": "vidéos filmées au total",
+"still owed in total": "restant dû au total",
+"Search names or notes": "Rechercher un nom ou une note",
+"Sort by": "Trier par",
+"Name": "Nom",
+"Most videos to pay": "Plus de vidéos à payer",
+"Highest amount owed": "Montant dû le plus élevé",
+"Currency": "Devise",
+"Add person": "Ajouter une personne",
+"Videos to pay": "Vidéos à payer",
+"Owes": "Montant dû",
+"Price per video": "Prix par vidéo",
+"Amount owed": "Montant dû",
+"Videos already paid": "Vidéos déjà payées",
+"Note (optional)": "Note (facultatif)",
+"Delete": "Supprimer",
+"Cancel": "Annuler",
+"Save": "Enregistrer",
+"Change access key": "Changer la clé d'accès",
+"The old key stops working in this tracker. Save the new one first.": "L'ancienne clé ne marchera plus pour ce suivi. Notez d'abord la nouvelle.",
+"Undo": "Annuler",
+"Language": "Langue",
+"Edit person": "Modifier la personne",
+"Edit": "Modifier",
+"Mark paid": "Marquer payé",
+"Settled": "Réglé",
+"Set price per video": "Définir le prix par vidéo",
+"{m} per video": "{m} par vidéo",
+"One video fewer for {n}": "Une vidéo de moins pour {n}",
+"One video more for {n}": "Une vidéo de plus pour {n}",
+"{n}: 1 video added": "{n} : 1 vidéo ajoutée",
+"{n}: 1 video removed": "{n} : 1 vidéo retirée",
+"{n} marked as paid": "{n} : marqué payé",
+"{n} deleted": "{n} : supprimé",
+"Access key changed": "Clé d'accès changée",
+"Loading entries…": "Chargement…",
+"No match": "Aucun résultat",
+"No one here yet": "Personne pour l'instant",
+"Try another name or note.": "Essayez un autre nom ou une autre note.",
+"Add the first person with their videos and what they owe.": "Ajoutez la première personne avec ses vidéos et le montant dû.",
+"Changes by itself when you change the number of videos.": "Se met à jour quand vous changez le nombre de vidéos à payer.",
+"Fills in by itself: price × videos. You can change it.": "Se remplit tout seul : prix × vidéos. Vous pouvez le modifier.",
+"{n} entries could not be read with this key.": "Données illisibles avec cette clé : {n}.",
+"Enter a name.": "Entrez un nom.",
+"Videos must be a whole number, such as 12.": "Les vidéos doivent être un nombre entier, par exemple 12.",
+"Enter the amount as a number, such as 250 or 250.50.": "Entrez le montant en chiffres, par exemple 250 ou 250,50.",
+"Enter the price as a number, such as 100.": "Entrez le prix en chiffres, par exemple 100.",
+"Copied": "Copié",
+"Press Ctrl+C": "Faites Ctrl+C",
+"Enter the key to see and change the entries.": "Entrez la clé pour voir et modifier les données.",
+"Enter your access key to open your entries.": "Entrez votre clé d'accès pour ouvrir vos données.",
+"Locked. Enter the key to open it again.": "Verrouillé. Entrez la clé pour rouvrir.",
+"This tracker already has a key. Enter it here.": "Ce suivi a déjà une clé. Entrez-la ici.",
+"That key does not match. Check it and try again.": "Cette clé ne correspond pas. Vérifiez-la et réessayez.",
+"Could not open the saved data. Allow site storage in this browser, then reload.": "Impossible d'ouvrir les données. Autorisez le stockage du site dans ce navigateur, puis rechargez.",
+"Could not open the saved data. Check your connection, then reload.": "Impossible d'ouvrir les données. Vérifiez votre connexion, puis rechargez.",
+"Could not reach the saved data. Check your connection, then reload.": "Données inaccessibles. Vérifiez votre connexion, puis rechargez.",
+"Open this page over https to use it.": "Ouvrez cette page en https pour l'utiliser.",
+"Storage is not available here.": "Le stockage n'est pas disponible ici.",
+"Still opening. Try reloading the page.": "Toujours en cours d'ouverture. Essayez de recharger la page.",
+"Still connecting. Check that you are signed in to Claude, then reload.": "Connexion en cours. Vérifiez que vous êtes connecté à Claude, puis rechargez.",
+"Storage is not available here. Open this page on claude.ai while signed in.": "Le stockage n'est pas disponible ici. Ouvrez cette page sur claude.ai en étant connecté.",
+"Backup loaded. Enter its access key to put it online.": "Sauvegarde chargée. Entrez sa clé d'accès pour la mettre en ligne.",
+"That key does not open the backup file.": "Cette clé n'ouvre pas la sauvegarde.",
+"No tracker uses this key. Check for a typo, or create a new tracker.": "Aucun suivi n'utilise cette clé. Vérifiez la saisie ou créez un nouveau suivi.",
+"That key is already in use. Choose another, or go back and unlock with it.": "Cette clé est déjà utilisée. Choisissez-en une autre, ou revenez et déverrouillez avec elle.",
+"The access key was changed. Enter the new one.": "La clé d'accès a été changée. Entrez la nouvelle.",
+"Could not create the tracker. The key needs 8 characters or more, and the online database must be reachable.": "Impossible de créer le suivi. La clé doit avoir 8 caractères ou plus et la base en ligne doit être accessible.",
+"Could not create the tracker. The key needs 8 characters or more, and this browser must allow site storage.": "Impossible de créer le suivi. La clé doit avoir 8 caractères ou plus et ce navigateur doit autoriser le stockage du site.",
+"Could not create the tracker. The key needs 8 characters or more, and only the owner or an editor can set it up.": "Impossible de créer le suivi. La clé doit avoir 8 caractères ou plus, et seul le propriétaire ou un éditeur peut le créer.",
+"Could not reach the online data. Trying again…": "Données en ligne inaccessibles. Nouvel essai…",
+"Could not reach the saved data. Try again.": "Données inaccessibles. Réessayez.",
+"Could not reach the saved data. Check your connection.": "Données inaccessibles. Vérifiez votre connexion.",
+"Could not reach the saved data. Check your connection, the values in config.js and that your Supabase project is active.": "Données inaccessibles. Vérifiez votre connexion, les valeurs de config.js et que votre projet Supabase est actif.",
+"Key not changed. Use 8 characters or more, and a key that is not already in use.": "Clé non changée. Utilisez 8 caractères ou plus et une clé qui n'est pas déjà utilisée.",
+"Key not changed. It needs 8 characters or more, and only the owner or an editor can change it.": "Clé non changée. Il faut 8 caractères ou plus, et seul le propriétaire ou un éditeur peut la changer.",
+"Live updates stopped. Lock and unlock to reconnect.": "Mises à jour interrompues. Verrouillez puis déverrouillez pour vous reconnecter.",
+"That file could not be restored. Nothing was changed.": "Ce fichier n'a pas pu être restauré. Rien n'a été modifié.",
+"Not saved. You may only have view access, or be offline.": "Non enregistré. Vous êtes peut-être hors ligne ou en lecture seule.",
+"Your last change was not saved. Check your connection and try again.": "Votre dernière modification n'a pas été enregistrée. Vérifiez votre connexion et réessayez.",
+"Your last change was not saved. This browser may be blocking or out of storage.": "Votre dernière modification n'a pas été enregistrée. Le stockage de ce navigateur est peut-être bloqué ou plein.",
+"Replace the entries stored in this browser with the backup?": "Remplacer les données de ce navigateur par la sauvegarde ?",
+"Replace the online entries for this key with the backup?": "Remplacer les données en ligne de cette clé par la sauvegarde ?"
+};
+let lang='en';try{lang=localStorage.getItem('ugc-lang')||(/^fr/i.test(navigator.language)?'fr':'en')}catch{}
+const tr=(s,v={})=>(lang=='fr'&&FR[s]||s).replace(/\{(\w)\}/g,(m,k)=>v[k]??m);
+Object.defineProperty(HTMLElement.prototype,'say',{set(s){this.dataset.en=s;this.textContent=tr(s)}});
+const fixed=[],w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
+while(w.nextNode()){const n=w.currentNode,k=n.data.trim();if(k in FR&&!n.parentElement.closest('script,style'))fixed.push([s=>n.data=s,n.data,k])}
+for(const e of document.querySelectorAll('[placeholder],[aria-label]'))for(const a of['placeholder','aria-label']){const k=e.getAttribute(a);if(k in FR)fixed.push([s=>e.setAttribute(a,s),k,k])}
+function setLang(l){lang=l;try{localStorage.setItem('ugc-lang',l)}catch{}document.documentElement.lang=l;for(const[f,o,k]of fixed)f(o.replace(k,()=>tr(k)));
+ for(const e of document.querySelectorAll('[data-en]'))e.textContent=tr(e.dataset.en);for(const b of document.querySelectorAll('[data-l]'))b.setAttribute('aria-pressed',b.dataset.l==l);hideToast();if(dk)draw()}
+for(const b of document.querySelectorAll('[data-l]'))b.onclick=()=>setLang(b.dataset.l);
 
 const newKey=()=>{const a='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';return Array.from(rnd(20),(x,i)=>(i&&i%4==0?'-':'')+a[x%32]).join('')};
 async function kek(key,salt,iter){const k=await crypto.subtle.importKey('raw',enc.encode(key.trim()),'PBKDF2',false,['deriveKey']);
@@ -127,7 +241,7 @@ async function seal(k,bytes,id){const iv=rnd(12);return{iv:b64(iv),ct:b64(await 
 const open=(k,d,id)=>crypto.subtle.decrypt({name:'AES-GCM',iv:un(d.iv),additionalData:enc.encode(id)},k,un(d.ct));
 async function wrap(raw,key){const salt=rnd(16);return{v:1,salt:b64(salt),iter:ITER,...await seal(await kek(key,salt,ITER),raw,'vault')}}
 const useRaw=raw=>crypto.subtle.importKey('raw',raw,'AES-GCM',true,['encrypt','decrypt']);
-const money=n=>new Intl.NumberFormat(undefined,{style:'currency',currency:cur}).format(n);
+const money=n=>new Intl.NumberFormat(lang=='fr'?'fr-FR':'en',{style:'currency',currency:cur}).format(n);
 
 // Accepts 1200, 1 200,50 and 1,200.50
 function num(s){s=s.replace(/[\s\u00a0\u202f']/g,'');if(!s)return 0;const c=s.lastIndexOf(','),p=s.lastIndexOf('.');
@@ -135,7 +249,7 @@ function num(s){s=s.replace(/[\s\u00a0\u202f']/g,'');if(!s)return 0;const c=s.la
  else if(/^\d{1,3}([.,]\d{3})+$/.test(s))s=s.replace(/[.,]/g,'');else s=s.replace(',','.');
  return /^\d+(\.\d{1,2})?$/.test(s)?+s:NaN}
 
-function show(which,msg){$('unlock').hidden=which!='unlock';$('setup').hidden=which!='setup';$('msg').textContent=msg||'';$('msg').hidden=!msg;$('lockerr').textContent='';$('tonew').hidden=$('toold').hidden=!CLOUD}
+function show(which,msg){$('unlock').hidden=which!='unlock';$('setup').hidden=which!='setup';$('msg').say=msg||'';$('msg').hidden=!msg;$('lockerr').say='';$('tonew').hidden=$('toold').hidden=!CLOUD}
 $('tonew').onclick=()=>{show('setup');$('newkey').focus()};$('toold').onclick=()=>{show('unlock');$('key').focus()};
 async function boot(){
  const t=setTimeout(()=>show('','Still opening. Try reloading the page.'),10000);
@@ -150,21 +264,21 @@ async function boot(){
  }catch(e){clearTimeout(t);show('','Could not open the saved data. Allow site storage in this browser, then reload.')}}
 
 async function busy(form,fn){const b=form.querySelector('.go');b.disabled=true;try{await fn()}finally{b.disabled=false}}
-$('unlock').onsubmit=e=>{e.preventDefault();busy(e.target,async()=>{$('lockerr').textContent='';
- try{if(CLOUD){const no=await openCloud($('key').value);if(no){$('lockerr').textContent=no;return}}const s=await db.doc('vault/meta').get();if(s.exists)meta=s.data()}catch{$('lockerr').textContent='Could not reach the saved data. Check your connection'+(CLOUD?', the values in config.js and that your Supabase project is active':'')+'.';return}
+$('unlock').onsubmit=e=>{e.preventDefault();busy(e.target,async()=>{$('lockerr').say='';
+ try{if(CLOUD){const no=await openCloud($('key').value);if(no){$('lockerr').say=no;return}}const s=await db.doc('vault/meta').get();if(s.exists)meta=s.data()}catch{$('lockerr').say='Could not reach the saved data. Check your connection'+(CLOUD?', the values in config.js and that your Supabase project is active':'')+'.';return}
  try{const k=await kek($('key').value,un(meta.salt),meta.iter);dk=await useRaw(await open(k,meta,'vault'));enter()}
- catch{$('lockerr').textContent='That key does not match. Check it and try again.';$('key').select()}})};
+ catch{$('lockerr').say='That key does not match. Check it and try again.';$('key').select()}})};
 $('setup').onsubmit=e=>{e.preventDefault();busy(e.target,async()=>{
- try{if($('newkey').value.trim().length<8)throw 0;if(CLOUD)vid=await vaultId($('newkey').value);const s=await db.doc('vault/meta').get();if(s.exists){if(CLOUD){$('lockerr').textContent='That key is already in use. Choose another, or go back and unlock with it.';return}meta=s.data();show('unlock','This tracker already has a key. Enter it here.');return}
+ try{if($('newkey').value.trim().length<8)throw 0;if(CLOUD)vid=await vaultId($('newkey').value);const s=await db.doc('vault/meta').get();if(s.exists){if(CLOUD){$('lockerr').say='That key is already in use. Choose another, or go back and unlock with it.';return}meta=s.data();show('unlock','This tracker already has a key. Enter it here.');return}
   const raw=rnd(32);meta=await wrap(raw,$('newkey').value);await db.doc('vault/meta').set(meta);dk=await useRaw(raw);enter()}
- catch{$('lockerr').textContent='Could not create the tracker. The key needs 8 characters or more, and '+(CLOUD?'the online database must be reachable.':'this browser must allow site storage.')}})};
-async function copy(i,b){try{await navigator.clipboard.writeText($(i).value);b.textContent='Copied'}catch{$(i).select();b.textContent='Press Ctrl+C'}}
+ catch{$('lockerr').say='Could not create the tracker. The key needs 8 characters or more, and '+(CLOUD?'the online database must be reachable.':'this browser must allow site storage.')}})};
+async function copy(i,b){try{await navigator.clipboard.writeText($(i).value);b.say='Copied'}catch{$(i).select();b.say='Press Ctrl+C'}}
 $('suggest').onclick=()=>{$('newkey').value=newKey()};$('copy').onclick=e=>copy('newkey',e.target);$('kcopy').onclick=e=>copy('k2',e.target);
 
 function enter(){$('key').value=$('newkey').value='';$('lock').hidden=true;$('app').hidden=false;loaded=false;wake();draw();
- stop=db.collection('people').onSnapshot(s=>load(s.docs),()=>{$('bad').textContent='Could not reach the online data. Trying again…'})}
+ stop=db.collection('people').onSnapshot(s=>load(s.docs),()=>{$('bad').say='Could not reach the online data. Trying again…'})}
 function lock(){try{stop?.()}catch{}stop=null;seq++;dk=null;cur='MAD';rows=new Map;cache.clear();undoFn=null;hideToast();for(const d of['dlg','kdlg'])$(d).close();
- for(const i of['fn','fp','fv','fo','ft','k2','q'])$(i).value='';$('rows').textContent='';for(const i of['sp','sv','so'])$(i).textContent='';
+ for(const i of['fn','fp','fv','fo','fd','ft','k2','q'])$(i).value='';$('rows').textContent='';for(const i of['sp','sv','so'])$(i).textContent='';
  $('app').hidden=true;$('lock').hidden=false;show('unlock','Locked. Enter the key to open it again.');$('key').focus()}
 $('lockbtn').onclick=lock;
 function wake(){clearTimeout(idle);if(dk)idle=setTimeout(lock,15*60000)}
@@ -178,55 +292,56 @@ async function load(docs){const my=++seq,m=new Map;let b=0,c=cur;
 // Writes to one entry run in order; the screen updates at once.
 function save(id,v){const k=dk,ref=db.doc('people/'+id);if(id!='settings')v?rows.set(id,v):rows.delete(id);draw();pend.set(id,(pend.get(id)||0)+1);
  const p=(chain.get(id)||Promise.resolve()).then(async()=>{v?await ref.set(await seal(k,enc.encode(JSON.stringify(v)),id)):await ref.delete()})
- .catch(async()=>{alert(CLOUD?'Your last change was not saved. Check your connection and try again.':'Your last change was not saved. This browser may be blocking or out of storage.');try{const s=await db.doc('people/'+id).get();if(dk&&id!='settings'){s.exists?rows.set(id,await read(id,s.data())):rows.delete(id);draw()}}catch{}})
+ .catch(async()=>{alert(tr(CLOUD?'Your last change was not saved. Check your connection and try again.':'Your last change was not saved. This browser may be blocking or out of storage.'));try{const s=await db.doc('people/'+id).get();if(dk&&id!='settings'){s.exists?rows.set(id,await read(id,s.data())):rows.delete(id);draw()}}catch{}})
  .finally(()=>{const n=pend.get(id)-1;n?pend.set(id,n):pend.delete(id)});chain.set(id,p);return p}
 
 function draw(){const a=document.activeElement,f=a?.dataset?.a&&[a.dataset.a,a.closest('tr').dataset.id];
  const all=[...rows],q=$('q').value.trim().toLowerCase(),s=$('sort').value;
- $('sp').textContent=all.length;$('sv').textContent=all.reduce((n,[,r])=>n+r.videos,0);$('so').textContent=money(all.reduce((n,[,r])=>n+Math.round(r.owed*100),0)/100);$('cur').value=cur;
+ $('sp').textContent=all.length;$('sv').textContent=all.reduce((n,[,r])=>n+r.videos+(r.done||0),0);$('so').textContent=money(all.reduce((n,[,r])=>n+Math.round(r.owed*100),0)/100);$('cur').value=cur;
  const l=all.filter(([,r])=>(r.name+' '+(r.note||'')).toLowerCase().includes(q)).sort(([,x],[,y])=>(s=='name'?0:y[s]-x[s])||x.name.localeCompare(y.name));
- $('rows').innerHTML=l.map(([id,r])=>`<tr data-id="${esc(id)}"><td class="nm">${esc(r.name)}${r.price?`<small>${esc(money(r.price))} per video</small>`:'<div><button class="set" data-a="price">Set price per video</button></div>'}${r.note?`<small>${esc(r.note)}</small>`:''}</td><td><span class="step"><button data-a="less" aria-label="One video fewer for ${esc(r.name)}"${r.videos?'':' disabled'}>−</button><b>${esc(r.videos)}</b><button data-a="more" aria-label="One video more for ${esc(r.name)}">+</button></span></td><td class="${r.owed?'owe':''}">${esc(r.owed?money(r.owed):'Settled')}</td><td class="acts">${r.owed?'<button data-a="paid">Mark paid</button> ':''}<button data-a="edit">Edit</button></td></tr>`).join('');
- $('tbl').hidden=!l.length;$('empty').hidden=!!l.length;$('emptyt').textContent=!loaded?'Loading entries…':all.length?'No match':'No one here yet';$('emptyp').textContent=!loaded?'':all.length?'Try another name or note.':'Add the first person with their videos and what they owe.';
- $('bad').textContent=bad?bad+(bad>1?' entries':' entry')+' could not be read with this key.':'';
+ $('rows').innerHTML=l.map(([id,r])=>`<tr data-id="${esc(id)}"><td class="nm">${esc(r.name)}${r.price?`<small>${esc(tr('{m} per video',{m:money(r.price)}))}</small>`:`<div><button class="set" data-a="price">${tr('Set price per video')}</button></div>`}${r.note?`<small>${esc(r.note)}</small>`:''}</td><td><span class="step"><button data-a="less" aria-label="${esc(tr('One video fewer for {n}',{n:r.name}))}"${r.videos?'':' disabled'}>−</button><b>${esc(r.videos)}</b><button data-a="more" aria-label="${esc(tr('One video more for {n}',{n:r.name}))}">+</button></span></td><td class="${r.owed?'owe':''}">${esc(r.owed||r.videos?money(r.owed):tr('Settled'))}</td><td class="acts">${r.owed||r.videos?`<button data-a="paid">${tr('Mark paid')}</button> `:''}<button data-a="edit">${tr('Edit')}</button></td></tr>`).join('');
+ $('tbl').hidden=!l.length;$('empty').hidden=!!l.length;$('emptyt').say=!loaded?'Loading entries…':all.length?'No match':'No one here yet';$('emptyp').say=!loaded?'':all.length?'Try another name or note.':'Add the first person with their videos and what they owe.';
+ $('bad').say=bad?tr('{n} entries could not be read with this key.',{n:bad}):'';
  if(f)$('rows').querySelector(`tr[data-id="${CSS.escape(f[1])}"] [data-a="${f[0]}"]`)?.focus()}
 $('q').oninput=$('sort').onchange=draw;
 $('cur').onchange=()=>{cur=$('cur').value;draw();save('settings',{cur})};
 $('rows').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const id=b.closest('tr').dataset.id,r=rows.get(id),a=b.dataset.a;if(!r)return;
- if(a=='edit'||a=='price')form(id,a=='price');else if(a=='paid'){save(id,{...r,owed:0});toast(r.name+' marked as paid',()=>{const n=rows.get(id);if(n)save(id,{...n,owed:r.owed})})}
+ if(a=='edit'||a=='price')form(id,a=='price');else if(a=='paid'){save(id,{...r,owed:0,videos:0,done:(r.done||0)+r.videos});
+  toast(tr('{n} marked as paid',{n:r.name}),()=>{const n=rows.get(id);if(n)save(id,{...n,owed:cents(n.owed+r.owed),videos:n.videos+r.videos,done:Math.max(0,(n.done||0)-r.videos)})})}
  else{const up=a=='more',price=r.price||0;if(!up&&!r.videos)return;
   // Removing a video takes its price off, but never below zero (it may already be paid).
   const owed=up?cents(r.owed+price):Math.max(0,cents(r.owed-price)),dv=up?1:-1,d=cents(owed-r.owed);save(id,{...r,videos:r.videos+dv,owed});
-  toast(`${r.name}: 1 video ${up?'added':'removed'}${d?', '+(d>0?'+':'−')+money(Math.abs(d)):''}`,()=>{const n=rows.get(id);if(n)save(id,{...n,videos:Math.max(0,n.videos-dv),owed:Math.max(0,cents(n.owed-d))})})}};
+  toast(`${tr(up?'{n}: 1 video added':'{n}: 1 video removed',{n:r.name})}${d?', '+(d>0?'+':'−')+money(Math.abs(d)):''}`,()=>{const n=rows.get(id);if(n)save(id,{...n,videos:Math.max(0,n.videos-dv),owed:Math.max(0,cents(n.owed-d))})})}};
 function cents(n){return Math.round(n*100)/100}
 
 const amt=n=>n?(Number.isInteger(n)?String(n):n.toFixed(2)):'';let owedTyped=false;
-function form(id,price){editing=id;owedTyped=false;const r=rows.get(id)||{name:'',videos:'',owed:0,note:''};$('dt').textContent=id?'Edit person':'Add person';$('fn').value=r.name;$('fp').value=amt(r.price);$('fv').value=r.videos;$('fo').value=id?amt(r.owed)||'0':'';$('ft').value=r.note||'';$('ferr').textContent='';
- $('fh').textContent=id?'Changes by itself when you change the number of videos.':'Fills in by itself: price × videos. You can change it.';$('del').hidden=!id;$('dlg').showModal();$(price?'fp':'fn').focus()}
+function form(id,price){editing=id;owedTyped=false;const r=rows.get(id)||{name:'',videos:'',owed:0,note:''};$('dt').say=id?'Edit person':'Add person';$('fn').value=r.name;$('fp').value=amt(r.price);$('fv').value=r.videos;$('fo').value=id?amt(r.owed)||'0':'';$('ft').value=r.note||'';$('fd').value=r.done||0;$('fdl').hidden=!id;$('ferr').say='';
+ $('fh').say=id?'Changes by itself when you change the number of videos.':'Fills in by itself: price × videos. You can change it.';$('del').hidden=!id;$('dlg').showModal();$(price?'fp':'fn').focus()}
 // Fill in the amount owed until the person types their own.
 function fill(){if(owedTyped)return;const p=num($('fp').value),v=$('fv').value.trim()||'0';if(!(p>=0)||!/^\d{1,7}$/.test(v))return;const r=rows.get(editing);$('fo').value=amt(r?Math.max(0,cents(r.owed+(v-r.videos)*p)):cents(v*p))||'0'}
 $('fp').oninput=$('fv').oninput=fill;$('fo').oninput=()=>{owedTyped=$('fo').value.trim()!=''};
 $('add').onclick=()=>form(null);$('cancel').onclick=()=>$('dlg').close();
-$('edit').onsubmit=e=>{e.preventDefault();const name=$('fn').value.trim(),v=$('fv').value.trim()||'0',owed=num($('fo').value),price=num($('fp').value);
- const er=!name?'Enter a name.':!(price>=0)?'Enter the price as a number, such as 100.':!/^\d{1,7}$/.test(v)?'Videos must be a whole number, such as 12.':!(owed>=0)?'Enter the amount as a number, such as 250 or 250.50.':'';$('ferr').textContent=er;if(er)return;
- save(editing||crypto.randomUUID(),{name,price,videos:+v,owed,note:$('ft').value.trim()});$('dlg').close()};
-$('del').onclick=()=>{const id=editing,r=rows.get(id);$('dlg').close();if(!r)return;save(id,null);toast(r.name+' deleted',()=>save(id,r))};
+$('edit').onsubmit=e=>{e.preventDefault();const name=$('fn').value.trim(),v=$('fv').value.trim()||'0',owed=num($('fo').value),price=num($('fp').value),done=$('fd').value.trim()||'0';
+ const er=!name?'Enter a name.':!(price>=0)?'Enter the price as a number, such as 100.':!/^\d{1,7}$/.test(v)||!/^\d{1,7}$/.test(done)?'Videos must be a whole number, such as 12.':!(owed>=0)?'Enter the amount as a number, such as 250 or 250.50.':'';$('ferr').say=er;if(er)return;
+ save(editing||crypto.randomUUID(),{name,price,videos:+v,done:+done,owed,note:$('ft').value.trim()});$('dlg').close()};
+$('del').onclick=()=>{const id=editing,r=rows.get(id);$('dlg').close();if(!r)return;save(id,null);toast(tr('{n} deleted',{n:r.name}),()=>save(id,r))};
 
 function hideToast(){clearTimeout(tt);$('toast').hidden=true}
 function toast(m,fn){undoFn=fn||null;$('tt').textContent=m;$('undo').hidden=!fn;$('toast').hidden=false;clearTimeout(tt);tt=setTimeout(hideToast,8000)}
 $('undo').onclick=()=>{undoFn?.();undoFn=null;hideToast()};
 
-$('rekey').onclick=()=>{$('k2').value='';$('kerr').textContent='';$('kcopy').textContent='Copy';$('kdlg').showModal()};$('kcancel').onclick=()=>$('kdlg').close();
-$('kform').onsubmit=e=>{e.preventDefault();busy(e.target,async()=>{try{if($('k2').value.trim().length<8)throw 0;const m=await wrap(await crypto.subtle.exportKey('raw',dk),$('k2').value);await Promise.all(chain.values());if(CLOUD){const nv=await vaultId($('k2').value);writes++;await rpc('ugc_move',{v:vid,nv,m});vid=nv;writes++;D.set('vault/meta',m)}else await db.doc('vault/meta').set(m);meta=m;$('k2').value='';$('kdlg').close();toast('Access key changed')}
- catch{$('kerr').textContent='Key not changed. Use 8 characters or more, and a key that is not already in use.'}})};
+$('rekey').onclick=()=>{$('k2').value='';$('kerr').say='';$('kcopy').say='Copy';$('kdlg').showModal()};$('kcancel').onclick=()=>$('kdlg').close();
+$('kform').onsubmit=e=>{e.preventDefault();busy(e.target,async()=>{try{if($('k2').value.trim().length<8)throw 0;const m=await wrap(await crypto.subtle.exportKey('raw',dk),$('k2').value);await Promise.all(chain.values());if(CLOUD){const nv=await vaultId($('k2').value);writes++;await rpc('ugc_move',{v:vid,nv,m});vid=nv;writes++;D.set('vault/meta',m)}else await db.doc('vault/meta').set(m);meta=m;$('k2').value='';$('kdlg').close();toast(tr('Access key changed'))}
+ catch{$('kerr').say='Key not changed. Use 8 characters or more, and a key that is not already in use.'}})};
 // Backups hold the encrypted entries, so they open only with the key in use when they were made.
 $('backup').onclick=()=>{const o={};if(CLOUD)for(const[p,b]of D)o[p]=b;else for(const p of paths())o[p]=snap(p).data();const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({app:'video-tracker',docs:o})],{type:'application/json'}));a.download='ugc-tracker-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
 $('restore').onchange=async e=>{const f=e.target.files[0];if(!f)return;const old=paths().map(p=>[p,localStorage.getItem(PRE+p)]);
  try{const j=JSON.parse(await f.text()),d=Object.entries(j.docs);if(j.app!='video-tracker'||!j.docs['vault/meta']?.ct||!d.every(([p,v])=>/^(vault\/meta|people\/[\w-]+)$/.test(p)&&typeof v.iv=='string'&&typeof v.ct=='string'))throw 0;
-  if(old.length&&!confirm('Replace the entries stored in this browser with the backup?'))return;
+  if(old.length&&!confirm(tr('Replace the entries stored in this browser with the backup?')))return;
   try{for(const[p]of old)localStorage.removeItem(PRE+p);for(const[p,v]of d)localStorage.setItem(PRE+p,JSON.stringify(v))}
   catch(x){for(const p of paths())localStorage.removeItem(PRE+p);for(const[p,v]of old)localStorage.setItem(PRE+p,v);throw x}
-  restoring=CLOUD;await boot()}catch{$('lockerr').textContent='That file could not be restored. Nothing was changed.'}finally{e.target.value=''}};
+  restoring=CLOUD;await boot()}catch{$('lockerr').say='That file could not be restored. Nothing was changed.'}finally{e.target.value=''}};
 addEventListener('beforeunload',e=>{if(pend.size)e.preventDefault()});
-boot();
+setLang(lang);boot();
 }
 </script></body></html>
