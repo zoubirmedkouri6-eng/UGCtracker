@@ -29,12 +29,13 @@ label{display:grid;gap:5px;font-weight:500}
 <svg viewBox="0 0 150 60" aria-hidden="true"><path fill="#e0115f" fill-rule="evenodd" d="M30 2a28 28 0 1 0 26.500 37H92v13h12V39h9v9h12v-9h21V21H56.500A28 28 0 0 0 30 2Zm-8 16 20 12-20 12Z"/></svg>
 <h1>UGC tracker</h1>
 <p id="msg" role="status">Opening…</p>
-<form id="unlock" hidden><label for="key">Access key<input id="key" type="password" autocomplete="off" required></label><button class="go">Unlock</button></form>
+<form id="unlock" hidden><label for="key">Access key<input id="key" type="password" autocomplete="off" required></label><button class="go">Unlock</button><button type="button" id="tonew" hidden>Create a new tracker</button></form>
 <form id="setup" hidden>
 <p>Choose your access key, 8 characters or more. Keep it somewhere safe: without it, nobody can recover the entries.</p>
 <label for="newkey">New access key<span class="row"><input id="newkey" autocomplete="off" spellcheck="false" minlength="8" required><button type="button" id="suggest">Suggest a strong key</button><button type="button" id="copy">Copy</button></span></label>
 <label class="tick" for="saved"><input type="checkbox" id="saved" required>I have saved this key</label>
-<button class="go">Create tracker</button></form>
+<button class="go">Create tracker</button><button type="button" id="toold" hidden>I already have a key</button></form>
+<p id="local" hidden>Not connected to an online database yet, so entries stay in this browser only. Fill in config.js to change that.</p>
 <p class="err" id="lockerr" role="alert"></p>
 <label for="restore">Restore from a backup file<input id="restore" type="file" accept=".json,application/json"></label>
 </div></main>
@@ -76,6 +77,7 @@ dialog{border:0;border-radius:10px;background:var(--bg);color:var(--ink);width:m
 <label for="k2">New access key<input id="k2" autocomplete="off" spellcheck="false" minlength="8" required></label><p class="err" id="kerr" role="alert"></p>
 <div class="end"><button type="button" id="kcopy">Copy</button><button type="button" id="kcancel">Cancel</button><button class="go">Change key</button></div></form></dialog>
 <div id="toast" role="status" hidden><span id="tt"></span><button id="undo">Undo</button></div>
+<script src="config.js"></script>
 <script>
 {
 // Each entry is AES-GCM encrypted with a random data key. vault/meta holds that
@@ -91,6 +93,29 @@ const snap=p=>{const t=localStorage.getItem(PRE+p);return{id:p.split('/').pop(),
 const ping=()=>subs.forEach(f=>f());addEventListener('storage',ping);
 const local={doc:p=>({get:async()=>snap(p),set:async d=>{localStorage.setItem(PRE+p,JSON.stringify(d));ping()},delete:async()=>{localStorage.removeItem(PRE+p);ping()}}),
  collection:c=>({onSnapshot:cb=>{const f=()=>cb({docs:paths().filter(p=>p.startsWith(c+'/')).map(snap)});subs.add(f);f();return()=>subs.delete(f)}})};
+// Online storage (Supabase). Each access key leads to its own set of entries.
+const C=window.UGC_CONFIG||{},CLOUD=!!(C.url&&C.publishableKey);
+let vid=null,D=new Map,writes=0,restoring=false;
+async function rpc(fn,args){const r=await fetch(C.url.trim().replace(/\/+$/,'')+'/rest/v1/rpc/'+fn,{method:'POST',cache:'no-store',headers:{apikey:C.publishableKey.trim(),'Content-Type':'application/json'},body:JSON.stringify(args),signal:AbortSignal.timeout(20000)});
+ const t=await r.text();if(!r.ok)throw Error(t||r.status);return t?JSON.parse(t):null}
+// The database sees this derived id, never the access key itself.
+async function vaultId(key){const k=await crypto.subtle.importKey('raw',enc.encode(key.trim()),'PBKDF2',false,['deriveBits']);
+ const b=await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:enc.encode('ugc-tracker/vault-id/v1'),iterations:ITER},k,256);return Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,'0')).join('')}
+async function pull(){for(;;){const v=vid,w=writes;if(!v)throw Error('locked');const o=await rpc('ugc_load',{v});if(v!==vid)throw Error('locked');if(w!==writes)continue;D=new Map(Object.entries(o));return}}
+const csnap=p=>{const b=D.get(p);return{id:p.split('/').pop(),exists:!!b,data:()=>b}};
+const cloud={doc:p=>{const v=vid;return{get:async()=>{await pull();return csnap(p)},
+  set:async d=>{writes++;try{p=='vault/meta'?await rpc('ugc_import',{v,docs:{[p]:d},replace_all:false}):await rpc('ugc_set',{v,p,b:d});if(v===vid)D.set(p,d)}finally{writes++}},
+  delete:async()=>{writes++;try{await rpc('ugc_delete',{v,p});if(v===vid)D.delete(p)}finally{writes++}}}},
+ collection:c=>({onSnapshot:(cb,err)=>{let on=true;const f=()=>cb({docs:[...D.keys()].filter(p=>p.startsWith(c+'/')).map(csnap)});
+  const poll=async()=>{if(!on||document.hidden)return;try{await pull();if(!on)return;if(!D.has('vault/meta')){lock();$('msg').textContent='The access key was changed. Enter the new one.';return}f()}catch(e){if(on)err(e)}};
+  const t=setInterval(poll,15000);document.addEventListener('visibilitychange',poll);f();return()=>{on=false;clearInterval(t);document.removeEventListener('visibilitychange',poll);vid=null;D=new Map}}})};
+// Entries saved earlier in this browser, or from a backup file, move online on the first unlock.
+async function openCloud(key){vid=await vaultId(key);await pull();const has=D.has('vault/meta'),l=snap('vault/meta');
+ if(l.exists&&(!has||restoring)){let ok=true;try{const m=l.data();await open(await kek(key,un(m.salt),m.iter),m,'vault')}catch{ok=false}
+  if(!ok&&restoring)return'That key does not open the backup file.';
+  if(ok&&(!has||confirm('Replace the online entries for this key with the backup?'))){const docs={};for(const p of paths())docs[p]=snap(p).data();await rpc('ugc_import',{v:vid,docs,replace_all:has});await pull();if(D.has('vault/meta'))for(const p of paths())localStorage.removeItem(PRE+p)}
+  restoring=false}
+ return D.has('vault/meta')?'':'No tracker uses this key. Check for a typo, or create a new tracker.'}
 let db=null,dk=null,meta=null,rows=new Map,stop=null,seq=0,cache=new Map,cur='EUR',editing=null,undoFn=null,tt=0,idle=0,bad=0,loaded=false;
 const pend=new Map,chain=new Map;
 
@@ -109,10 +134,13 @@ function num(s){s=s.replace(/[\s\u00a0\u202f']/g,'');if(!s)return 0;const c=s.la
  else if(/^\d{1,3}([.,]\d{3})+$/.test(s))s=s.replace(/[.,]/g,'');else s=s.replace(',','.');
  return /^\d+(\.\d{1,2})?$/.test(s)?+s:NaN}
 
-function show(which,msg){$('unlock').hidden=which!='unlock';$('setup').hidden=which!='setup';$('msg').textContent=msg||'';$('msg').hidden=!msg;$('lockerr').textContent=''}
+function show(which,msg){$('unlock').hidden=which!='unlock';$('setup').hidden=which!='setup';$('msg').textContent=msg||'';$('msg').hidden=!msg;$('lockerr').textContent='';$('tonew').hidden=$('toold').hidden=!CLOUD}
+$('tonew').onclick=()=>{show('setup');$('newkey').focus()};$('toold').onclick=()=>{show('unlock');$('key').focus()};
 async function boot(){
  const t=setTimeout(()=>show('','Still opening. Try reloading the page.'),10000);
- try{if(!crypto.subtle){clearTimeout(t);return show('','Open this page over https to use it.')}db=local;
+ try{if(!crypto.subtle){clearTimeout(t);return show('','Open this page over https to use it.')}db=CLOUD?cloud:local;$('local').hidden=CLOUD;
+  if(CLOUD){clearTimeout(t);show('unlock',restoring?'Backup loaded. Enter its access key to put it online.':'Enter your access key to open your entries.');$('key').focus();return}
+  navigator.storage?.persist?.().catch(()=>{});
   if(!db){clearTimeout(t);return show('','Storage is not available here.')}
   const s=await db.doc('vault/meta').get();clearTimeout(t);
   if(s.exists){meta=s.data();show('unlock','Enter the key to see and change the entries.');$('key').focus()}
@@ -122,18 +150,18 @@ async function boot(){
 
 async function busy(form,fn){const b=form.querySelector('.go');b.disabled=true;try{await fn()}finally{b.disabled=false}}
 $('unlock').onsubmit=e=>{e.preventDefault();busy(e.target,async()=>{$('lockerr').textContent='';
- try{const s=await db.doc('vault/meta').get();if(s.exists)meta=s.data()}catch{$('lockerr').textContent='Could not reach the saved data. Try again.';return}
+ try{if(CLOUD){const no=await openCloud($('key').value);if(no){$('lockerr').textContent=no;return}}const s=await db.doc('vault/meta').get();if(s.exists)meta=s.data()}catch{$('lockerr').textContent='Could not reach the saved data. Check your connection'+(CLOUD?', the values in config.js and that your Supabase project is active':'')+'.';return}
  try{const k=await kek($('key').value,un(meta.salt),meta.iter);dk=await useRaw(await open(k,meta,'vault'));enter()}
  catch{$('lockerr').textContent='That key does not match. Check it and try again.';$('key').select()}})};
 $('setup').onsubmit=e=>{e.preventDefault();busy(e.target,async()=>{
- try{if($('newkey').value.trim().length<8)throw 0;const s=await db.doc('vault/meta').get();if(s.exists){meta=s.data();show('unlock','This tracker already has a key. Enter it here.');return}
+ try{if($('newkey').value.trim().length<8)throw 0;if(CLOUD)vid=await vaultId($('newkey').value);const s=await db.doc('vault/meta').get();if(s.exists){if(CLOUD){$('lockerr').textContent='That key is already in use. Choose another, or go back and unlock with it.';return}meta=s.data();show('unlock','This tracker already has a key. Enter it here.');return}
   const raw=rnd(32);meta=await wrap(raw,$('newkey').value);await db.doc('vault/meta').set(meta);dk=await useRaw(raw);enter()}
- catch{$('lockerr').textContent='Could not create the tracker. The key needs 8 characters or more, and this browser must allow site storage.'}})};
+ catch{$('lockerr').textContent='Could not create the tracker. The key needs 8 characters or more, and '+(CLOUD?'the online database must be reachable.':'this browser must allow site storage.')}})};
 async function copy(i,b){try{await navigator.clipboard.writeText($(i).value);b.textContent='Copied'}catch{$(i).select();b.textContent='Press Ctrl+C'}}
 $('suggest').onclick=()=>{$('newkey').value=newKey()};$('copy').onclick=e=>copy('newkey',e.target);$('kcopy').onclick=e=>copy('k2',e.target);
 
 function enter(){$('key').value=$('newkey').value='';$('lock').hidden=true;$('app').hidden=false;loaded=false;wake();draw();
- stop=db.collection('people').onSnapshot(s=>load(s.docs),()=>{$('bad').textContent='Live updates stopped. Lock and unlock to reconnect.'})}
+ stop=db.collection('people').onSnapshot(s=>load(s.docs),()=>{$('bad').textContent='Could not reach the online data. Trying again…'})}
 function lock(){try{stop?.()}catch{}stop=null;seq++;dk=null;rows=new Map;cache.clear();undoFn=null;hideToast();for(const d of['dlg','kdlg'])$(d).close();
  for(const i of['fn','fv','fo','ft','k2','q'])$(i).value='';$('rows').textContent='';for(const i of['sp','sv','so'])$(i).textContent='';
  $('app').hidden=true;$('lock').hidden=false;show('unlock','Locked. Enter the key to open it again.');$('key').focus()}
@@ -147,9 +175,9 @@ async function load(docs){const my=++seq,m=new Map;let b=0,c=cur;
  for(const id of pend.keys()){if(id=='settings'){c=cur;continue}rows.has(id)?m.set(id,rows.get(id)):m.delete(id)}
  rows=m;cur=c;bad=b;loaded=true;draw()}
 // Writes to one entry run in order; the screen updates at once.
-function save(id,v){const k=dk;if(id!='settings')v?rows.set(id,v):rows.delete(id);draw();pend.set(id,(pend.get(id)||0)+1);
- const p=(chain.get(id)||Promise.resolve()).then(async()=>{const ref=db.doc('people/'+id);v?await ref.set(await seal(k,enc.encode(JSON.stringify(v)),id)):await ref.delete()})
- .catch(async()=>{toast('Not saved. This browser may be blocking or out of storage.');try{const s=await db.doc('people/'+id).get();if(dk&&id!='settings'){s.exists?rows.set(id,await read(id,s.data())):rows.delete(id);draw()}}catch{}})
+function save(id,v){const k=dk,ref=db.doc('people/'+id);if(id!='settings')v?rows.set(id,v):rows.delete(id);draw();pend.set(id,(pend.get(id)||0)+1);
+ const p=(chain.get(id)||Promise.resolve()).then(async()=>{v?await ref.set(await seal(k,enc.encode(JSON.stringify(v)),id)):await ref.delete()})
+ .catch(async()=>{alert(CLOUD?'Your last change was not saved. Check your connection and try again.':'Your last change was not saved. This browser may be blocking or out of storage.');try{const s=await db.doc('people/'+id).get();if(dk&&id!='settings'){s.exists?rows.set(id,await read(id,s.data())):rows.delete(id);draw()}}catch{}})
  .finally(()=>{const n=pend.get(id)-1;n?pend.set(id,n):pend.delete(id)});chain.set(id,p);return p}
 
 function draw(){const a=document.activeElement,f=a?.dataset?.a&&[a.dataset.a,a.closest('tr').dataset.id];
@@ -178,16 +206,17 @@ function toast(m,fn){undoFn=fn||null;$('tt').textContent=m;$('undo').hidden=!fn;
 $('undo').onclick=()=>{undoFn?.();undoFn=null;hideToast()};
 
 $('rekey').onclick=()=>{$('k2').value='';$('kerr').textContent='';$('kcopy').textContent='Copy';$('kdlg').showModal()};$('kcancel').onclick=()=>$('kdlg').close();
-$('kform').onsubmit=e=>{e.preventDefault();busy(e.target,async()=>{try{if($('k2').value.trim().length<8)throw 0;const m=await wrap(await crypto.subtle.exportKey('raw',dk),$('k2').value);await db.doc('vault/meta').set(m);meta=m;$('k2').value='';$('kdlg').close();toast('Access key changed')}
- catch{$('kerr').textContent='Key not changed. It needs 8 characters or more, and this browser must allow site storage.'}})};
+$('kform').onsubmit=e=>{e.preventDefault();busy(e.target,async()=>{try{if($('k2').value.trim().length<8)throw 0;const m=await wrap(await crypto.subtle.exportKey('raw',dk),$('k2').value);await Promise.all(chain.values());if(CLOUD){const nv=await vaultId($('k2').value);writes++;await rpc('ugc_move',{v:vid,nv,m});vid=nv;writes++;D.set('vault/meta',m)}else await db.doc('vault/meta').set(m);meta=m;$('k2').value='';$('kdlg').close();toast('Access key changed')}
+ catch{$('kerr').textContent='Key not changed. Use 8 characters or more, and a key that is not already in use.'}})};
 // Backups hold the encrypted entries, so they open only with the key in use when they were made.
-$('backup').onclick=()=>{const o={};for(const p of paths())o[p]=snap(p).data();const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({app:'video-tracker',docs:o})],{type:'application/json'}));a.download='ugc-tracker-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
+$('backup').onclick=()=>{const o={};if(CLOUD)for(const[p,b]of D)o[p]=b;else for(const p of paths())o[p]=snap(p).data();const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({app:'video-tracker',docs:o})],{type:'application/json'}));a.download='ugc-tracker-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
 $('restore').onchange=async e=>{const f=e.target.files[0];if(!f)return;const old=paths().map(p=>[p,localStorage.getItem(PRE+p)]);
  try{const j=JSON.parse(await f.text()),d=Object.entries(j.docs);if(j.app!='video-tracker'||!j.docs['vault/meta']?.ct||!d.every(([p,v])=>/^(vault\/meta|people\/[\w-]+)$/.test(p)&&typeof v.iv=='string'&&typeof v.ct=='string'))throw 0;
-  if(old.length&&!confirm('Replace everything saved in this browser with the backup?'))return;
+  if(old.length&&!confirm('Replace the entries stored in this browser with the backup?'))return;
   try{for(const[p]of old)localStorage.removeItem(PRE+p);for(const[p,v]of d)localStorage.setItem(PRE+p,JSON.stringify(v))}
   catch(x){for(const p of paths())localStorage.removeItem(PRE+p);for(const[p,v]of old)localStorage.setItem(PRE+p,v);throw x}
-  await boot()}catch{$('lockerr').textContent='That file could not be restored. Nothing was changed.'}finally{e.target.value=''}};
+  restoring=CLOUD;await boot()}catch{$('lockerr').textContent='That file could not be restored. Nothing was changed.'}finally{e.target.value=''}};
+addEventListener('beforeunload',e=>{if(pend.size)e.preventDefault()});
 boot();
 }
 </script></body></html>
