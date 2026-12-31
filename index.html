@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>UGC tracker</title>
+<meta name="claude:search" content="A key-protected tracker for people, how many videos each has filmed and how much each owes. You enter an access key to unlock it, then add, edit, search, sort and settle entries. Entries are encrypted with the key. Dark blue header with a clean table; a locked ledger or small CRM.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@700&family=Red+Hat+Text:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#070f26);--ink:light-dark(#0b1f4b,#eef2ff);--soft:light-dark(#53618a,#a9b6dc);--line:light-dark(#d5dbea,#26345f);--band:light-dark(#0b1f4b,#0d1a40);--hot:light-dark(#c90d52,#ff6fa3);--field:light-dark(#fff,#0f1c44)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Red Hat Display",system-ui,sans-serif;line-height:1.05;margin:0}h1{font-size:clamp(32px,6vw,48px)}h2{font-size:26px}
+p{margin:0}
+button,input,select{font:inherit;min-height:44px;border-radius:6px;border:1px solid var(--line);background:var(--field);color:var(--ink);padding:8px 14px}
+button{cursor:pointer;font-weight:500}button.go{background:#c90d52;border-color:#c90d52;color:#fff}button:disabled{opacity:.55;cursor:wait}
+:focus-visible{outline:3px solid #ff6fa3;outline-offset:2px}
+label{display:grid;gap:5px;font-weight:500}
+.err{color:var(--hot);font-weight:500}.in{max-width:1240px;margin:auto;padding-inline:max(16px,4vw)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+#lock{min-height:100vh;background:#0b1f4b;color:#fff;display:grid;place-items:center;padding:32px 16px}
+#lock>div{width:min(440px,100%);display:grid;gap:20px}#lock svg{width:150px;height:auto}
+#lock form{display:grid;gap:14px}#lock input:not([type=checkbox]){background:#fff;color:#0b1f4b;width:100%}
+#lock .err{color:#ffa3c4}#lock .row{display:flex;flex-wrap:wrap;gap:8px}#lock .row input{flex:1 1 100%}
+#lock .tick{display:flex;gap:10px;align-items:center;font-weight:400}.tick input{width:22px;min-height:22px;flex:none}
+</style>
+<main id="lock"><div>
+<svg viewBox="0 0 150 60" aria-hidden="true"><path fill="#e0115f" fill-rule="evenodd" d="M30 2a28 28 0 1 0 26.500 37H92v13h12V39h9v9h12v-9h21V21H56.500A28 28 0 0 0 30 2Zm-8 16 20 12-20 12Z"/></svg>
+<h1>UGC tracker</h1>
+<p id="msg" role="status">Opening…</p>
+<form id="unlock" hidden><label for="key">Access key<input id="key" type="password" autocomplete="off" required></label><button class="go">Unlock</button></form>
+<form id="setup" hidden>
+<p>Choose your access key, 8 characters or more. Keep it somewhere safe: without it, nobody can recover the entries.</p>
+<label for="newkey">New access key<span class="row"><input id="newkey" autocomplete="off" spellcheck="false" minlength="8" required><button type="button" id="suggest">Suggest a strong key</button><button type="button" id="copy">Copy</button></span></label>
+<label class="tick" for="saved"><input type="checkbox" id="saved" required>I have saved this key</label>
+<button class="go">Create tracker</button></form>
+<p class="err" id="lockerr" role="alert"></p>
+<label for="restore">Restore from a backup file<input id="restore" type="file" accept=".json,application/json"></label>
+</div></main>
+<style>
+header{background:var(--band);color:#fff;padding-block:28px}
+.top{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}.top div{display:flex;flex-wrap:wrap;gap:8px}
+header button{background:transparent;color:#fff;border-color:#8794bd}
+.sum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:28px}.sum b{display:block;font:700 clamp(22px,5vw,42px)/1.1 "Red Hat Display",sans-serif;overflow-wrap:anywhere}
+.tools{display:flex;flex-wrap:wrap;gap:10px;padding-block:22px}.tools input{flex:1 1 200px}
+table{width:100%;border-collapse:collapse}th{text-align:start;color:var(--soft);font-weight:500}th,td{padding:10px 8px;border-bottom:1px solid var(--line)}
+td.nm{font-weight:700;overflow-wrap:anywhere}td small{display:block;font-weight:400;font-size:14px;color:var(--soft)}
+.step{display:inline-flex;align-items:center;gap:6px}.step button{width:44px;padding:0;font-size:20px}.step b{min-width:2.5ch;text-align:center}
+.owe{font-weight:700;color:var(--hot)}.acts{text-align:end;white-space:nowrap}
+#empty{padding:56px 0;text-align:center;display:grid;gap:14px;justify-items:center}
+#toast{position:fixed;inset-inline:16px;bottom:16px;margin:auto;width:fit-content;max-width:calc(100% - 32px);background:#0b1f4b;color:#fff;border:1px solid #8794bd;border-radius:8px;padding:8px 14px;display:flex;gap:14px;align-items:center}#toast button{background:none;color:#fff;border-color:#8794bd}
+dialog{border:0;border-radius:10px;background:var(--bg);color:var(--ink);width:min(440px,calc(100% - 32px));padding:24px}dialog::backdrop{background:#070f26b3}dialog form{display:grid;gap:14px}dialog input{width:100%}.end{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}.end .del{margin-inline-end:auto;color:var(--hot)}
+@media(max-width:600px){thead{display:none}tr{display:grid;grid-template-columns:1fr auto;gap:8px;padding-block:14px;border-bottom:1px solid var(--line);align-items:center}td{border:0;padding:0}td.owe{text-align:end}.sum{gap:10px}}
+</style>
+<main id="app" hidden>
+<header><div class="in"><div class="top"><h1>UGC tracker</h1><div><button id="backup">Back up</button><button id="rekey">Change key</button><button id="lockbtn">Lock</button></div></div>
+<div class="sum"><p><b id="sp"></b>people</p><p><b id="sv"></b>videos filmed</p><p><b id="so"></b>owed in total</p></div></div></header>
+<div class="in">
+<div class="tools"><input id="q" type="search" placeholder="Search names or notes" aria-label="Search names or notes">
+<select id="sort" aria-label="Sort by"><option value="name">Name</option><option value="videos">Most videos</option><option value="owed">Owes most</option></select>
+<select id="cur" aria-label="Currency"><option>EUR</option><option>USD</option><option>CAD</option><option>MAD</option><option>GBP</option></select>
+<button class="go" id="add">Add person</button></div>
+<p class="err" id="bad" role="status"></p>
+<table id="tbl"><thead><tr><th>Name</th><th>Videos filmed</th><th>Owes</th><th></th></tr></thead><tbody id="rows"></tbody></table>
+<div id="empty"><h2 id="emptyt"></h2><p id="emptyp"></p></div>
+</div></main>
+<dialog id="dlg" aria-labelledby="dt"><form id="edit" novalidate><h2 id="dt"></h2>
+<label for="fn">Name<input id="fn" maxlength="120" autocomplete="off"></label>
+<label for="fv">Videos filmed<input id="fv" inputmode="numeric" autocomplete="off"></label>
+<label for="fo">Amount owed<input id="fo" inputmode="decimal" autocomplete="off"></label>
+<label for="ft">Note (optional)<input id="ft" maxlength="300" autocomplete="off"></label>
+<p class="err" id="ferr" role="alert"></p>
+<div class="end"><button type="button" class="del" id="del">Delete</button><button type="button" id="cancel">Cancel</button><button class="go">Save</button></div></form></dialog>
+<dialog id="kdlg" aria-labelledby="kt"><form id="kform"><h2 id="kt">Change access key</h2><p>The old key stops working in this tracker. Save the new one first.</p>
+<label for="k2">New access key<input id="k2" autocomplete="off" spellcheck="false" minlength="8" required></label><p class="err" id="kerr" role="alert"></p>
+<div class="end"><button type="button" id="kcopy">Copy</button><button type="button" id="kcancel">Cancel</button><button class="go">Change key</button></div></form></dialog>
+<div id="toast" role="status" hidden><span id="tt"></span><button id="undo">Undo</button></div>
+<script>
+{
+// Each entry is AES-GCM encrypted with a random data key. vault/meta holds that
+// data key, itself encrypted by a key derived from the access key (PBKDF2).
+const $=i=>document.getElementById(i),enc=new TextEncoder,dec=new TextDecoder,ITER=600000;
+const b64=u=>{let s='';for(const x of new Uint8Array(u))s+=String.fromCharCode(x);return btoa(s)},un=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const rnd=n=>crypto.getRandomValues(new Uint8Array(n));
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+// Storage for static hosting: encrypted entries stay in this browser.
+const PRE='video-tracker:',subs=new Set;
+const paths=()=>Object.keys(localStorage).filter(k=>k.startsWith(PRE)).map(k=>k.slice(PRE.length));
+const snap=p=>{const t=localStorage.getItem(PRE+p);return{id:p.split('/').pop(),exists:t!==null,data:()=>JSON.parse(t)}};
+const ping=()=>subs.forEach(f=>f());addEventListener('storage',ping);
+const local={doc:p=>({get:async()=>snap(p),set:async d=>{localStorage.setItem(PRE+p,JSON.stringify(d));ping()},delete:async()=>{localStorage.removeItem(PRE+p);ping()}}),
+ collection:c=>({onSnapshot:cb=>{const f=()=>cb({docs:paths().filter(p=>p.startsWith(c+'/')).map(snap)});subs.add(f);f();return()=>subs.delete(f)}})};
+let db=null,dk=null,meta=null,rows=new Map,stop=null,seq=0,cache=new Map,cur='EUR',editing=null,undoFn=null,tt=0,idle=0,bad=0,loaded=false;
+const pend=new Map,chain=new Map;
+
+const newKey=()=>{const a='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';return Array.from(rnd(20),(x,i)=>(i&&i%4==0?'-':'')+a[x%32]).join('')};
+async function kek(key,salt,iter){const k=await crypto.subtle.importKey('raw',enc.encode(key.trim()),'PBKDF2',false,['deriveKey']);
+ return crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt,iterations:iter},k,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
+async function seal(k,bytes,id){const iv=rnd(12);return{iv:b64(iv),ct:b64(await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:enc.encode(id)},k,bytes))}}
+const open=(k,d,id)=>crypto.subtle.decrypt({name:'AES-GCM',iv:un(d.iv),additionalData:enc.encode(id)},k,un(d.ct));
+async function wrap(raw,key){const salt=rnd(16);return{v:1,salt:b64(salt),iter:ITER,...await seal(await kek(key,salt,ITER),raw,'vault')}}
+const useRaw=raw=>crypto.subtle.importKey('raw',raw,'AES-GCM',true,['encrypt','decrypt']);
+const money=n=>new Intl.NumberFormat(undefined,{style:'currency',currency:cur}).format(n);
+
+// Accepts 1200, 1 200,50 and 1,200.50
+function num(s){s=s.replace(/[\s\u00a0\u202f']/g,'');if(!s)return 0;const c=s.lastIndexOf(','),p=s.lastIndexOf('.');
+ if(c>=0&&p>=0)s=c>p?s.replace(/\./g,'').replace(',','.'):s.replace(/,/g,'');
+ else if(/^\d{1,3}([.,]\d{3})+$/.test(s))s=s.replace(/[.,]/g,'');else s=s.replace(',','.');
+ return /^\d+(\.\d{1,2})?$/.test(s)?+s:NaN}
+
+function show(which,msg){$('unlock').hidden=which!='unlock';$('setup').hidden=which!='setup';$('msg').textContent=msg||'';$('msg').hidden=!msg;$('lockerr').textContent=''}
+async function boot(){
+ const t=setTimeout(()=>show('','Still opening. Try reloading the page.'),10000);
+ try{if(!crypto.subtle){clearTimeout(t);return show('','Open this page over https to use it.')}db=local;
+  if(!db){clearTimeout(t);return show('','Storage is not available here.')}
+  const s=await db.doc('vault/meta').get();clearTimeout(t);
+  if(s.exists){meta=s.data();show('unlock','Enter the key to see and change the entries.');$('key').focus()}
+  else if(s.metadata?.fromCache)show('','Could not reach the saved data. Check your connection, then reload.');
+  else{show('setup');$('newkey').focus()}
+ }catch(e){clearTimeout(t);show('','Could not open the saved data. Allow site storage in this browser, then reload.')}}
+
+async function busy(form,fn){const b=form.querySelector('.go');b.disabled=true;try{await fn()}finally{b.disabled=false}}
+$('unlock').onsubmit=e=>{e.preventDefault();busy(e.target,async()=>{$('lockerr').textContent='';
+ try{const s=await db.doc('vault/meta').get();if(s.exists)meta=s.data()}catch{$('lockerr').textContent='Could not reach the saved data. Try again.';return}
+ try{const k=await kek($('key').value,un(meta.salt),meta.iter);dk=await useRaw(await open(k,meta,'vault'));enter()}
+ catch{$('lockerr').textContent='That key does not match. Check it and try again.';$('key').select()}})};
+$('setup').onsubmit=e=>{e.preventDefault();busy(e.target,async()=>{
+ try{if($('newkey').value.trim().length<8)throw 0;const s=await db.doc('vault/meta').get();if(s.exists){meta=s.data();show('unlock','This tracker already has a key. Enter it here.');return}
+  const raw=rnd(32);meta=await wrap(raw,$('newkey').value);await db.doc('vault/meta').set(meta);dk=await useRaw(raw);enter()}
+ catch{$('lockerr').textContent='Could not create the tracker. The key needs 8 characters or more, and this browser must allow site storage.'}})};
+async function copy(i,b){try{await navigator.clipboard.writeText($(i).value);b.textContent='Copied'}catch{$(i).select();b.textContent='Press Ctrl+C'}}
+$('suggest').onclick=()=>{$('newkey').value=newKey()};$('copy').onclick=e=>copy('newkey',e.target);$('kcopy').onclick=e=>copy('k2',e.target);
+
+function enter(){$('key').value=$('newkey').value='';$('lock').hidden=true;$('app').hidden=false;loaded=false;wake();draw();
+ stop=db.collection('people').onSnapshot(s=>load(s.docs),()=>{$('bad').textContent='Live updates stopped. Lock and unlock to reconnect.'})}
+function lock(){try{stop?.()}catch{}stop=null;seq++;dk=null;rows=new Map;cache.clear();undoFn=null;hideToast();for(const d of['dlg','kdlg'])$(d).close();
+ for(const i of['fn','fv','fo','ft','k2','q'])$(i).value='';$('rows').textContent='';for(const i of['sp','sv','so'])$(i).textContent='';
+ $('app').hidden=true;$('lock').hidden=false;show('unlock','Locked. Enter the key to open it again.');$('key').focus()}
+$('lockbtn').onclick=lock;
+function wake(){clearTimeout(idle);if(dk)idle=setTimeout(lock,15*60000)}
+for(const x of['pointerdown','keydown'])addEventListener(x,wake,true);
+
+async function read(id,d){const c=cache.get(id);if(c&&c.iv===d.iv)return c.v;const v=JSON.parse(dec.decode(await open(dk,d,id)));cache.set(id,{iv:d.iv,v});return v}
+async function load(docs){const my=++seq,m=new Map;let b=0,c=cur;
+ for(const d of docs){try{const v=await read(d.id,d.data());if(d.id=='settings')c=v.cur;else m.set(d.id,v)}catch{b++}if(my!==seq)return}
+ for(const id of pend.keys()){if(id=='settings'){c=cur;continue}rows.has(id)?m.set(id,rows.get(id)):m.delete(id)}
+ rows=m;cur=c;bad=b;loaded=true;draw()}
+// Writes to one entry run in order; the screen updates at once.
+function save(id,v){const k=dk;if(id!='settings')v?rows.set(id,v):rows.delete(id);draw();pend.set(id,(pend.get(id)||0)+1);
+ const p=(chain.get(id)||Promise.resolve()).then(async()=>{const ref=db.doc('people/'+id);v?await ref.set(await seal(k,enc.encode(JSON.stringify(v)),id)):await ref.delete()})
+ .catch(async()=>{toast('Not saved. This browser may be blocking or out of storage.');try{const s=await db.doc('people/'+id).get();if(dk&&id!='settings'){s.exists?rows.set(id,await read(id,s.data())):rows.delete(id);draw()}}catch{}})
+ .finally(()=>{const n=pend.get(id)-1;n?pend.set(id,n):pend.delete(id)});chain.set(id,p);return p}
+
+function draw(){const a=document.activeElement,f=a?.dataset?.a&&[a.dataset.a,a.closest('tr').dataset.id];
+ const all=[...rows],q=$('q').value.trim().toLowerCase(),s=$('sort').value;
+ $('sp').textContent=all.length;$('sv').textContent=all.reduce((n,[,r])=>n+r.videos,0);$('so').textContent=money(all.reduce((n,[,r])=>n+Math.round(r.owed*100),0)/100);$('cur').value=cur;
+ const l=all.filter(([,r])=>(r.name+' '+(r.note||'')).toLowerCase().includes(q)).sort(([,x],[,y])=>(s=='name'?0:y[s]-x[s])||x.name.localeCompare(y.name));
+ $('rows').innerHTML=l.map(([id,r])=>`<tr data-id="${esc(id)}"><td class="nm">${esc(r.name)}${r.note?`<small>${esc(r.note)}</small>`:''}</td><td><span class="step"><button data-a="less" aria-label="One video fewer for ${esc(r.name)}"${r.videos?'':' disabled'}>−</button><b>${esc(r.videos)}</b><button data-a="more" aria-label="One video more for ${esc(r.name)}">+</button></span></td><td class="${r.owed?'owe':''}">${esc(r.owed?money(r.owed):'Settled')}</td><td class="acts">${r.owed?'<button data-a="paid">Mark paid</button> ':''}<button data-a="edit">Edit</button></td></tr>`).join('');
+ $('tbl').hidden=!l.length;$('empty').hidden=!!l.length;$('emptyt').textContent=!loaded?'Loading entries…':all.length?'No match':'No one here yet';$('emptyp').textContent=!loaded?'':all.length?'Try another name or note.':'Add the first person with their videos and what they owe.';
+ $('bad').textContent=bad?bad+(bad>1?' entries':' entry')+' could not be read with this key.':'';
+ if(f)$('rows').querySelector(`tr[data-id="${CSS.escape(f[1])}"] [data-a="${f[0]}"]`)?.focus()}
+$('q').oninput=$('sort').onchange=draw;
+$('cur').onchange=()=>{cur=$('cur').value;draw();save('settings',{cur})};
+$('rows').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const id=b.closest('tr').dataset.id,r=rows.get(id),a=b.dataset.a;if(!r)return;
+ if(a=='edit')form(id);else if(a=='paid'){save(id,{...r,owed:0});toast(r.name+' marked as paid',()=>{const n=rows.get(id);if(n)save(id,{...n,owed:r.owed})})}
+ else save(id,{...r,videos:Math.max(0,r.videos+(a=='more'?1:-1))})};
+
+function form(id){editing=id;const r=rows.get(id)||{name:'',videos:'',owed:'',note:''};$('dt').textContent=id?'Edit person':'Add person';$('fn').value=r.name;$('fv').value=r.videos;$('fo').value=r.owed===''?'':String(r.owed).includes('.')?r.owed.toFixed(2):r.owed;$('ft').value=r.note||'';$('ferr').textContent='';$('del').hidden=!id;$('dlg').showModal();$('fn').focus()}
+$('add').onclick=()=>form(null);$('cancel').onclick=()=>$('dlg').close();
+$('edit').onsubmit=e=>{e.preventDefault();const name=$('fn').value.trim(),v=$('fv').value.trim()||'0',owed=num($('fo').value);
+ const er=!name?'Enter a name.':!/^\d{1,7}$/.test(v)?'Videos must be a whole number, such as 12.':!(owed>=0)?'Enter the amount as a number, such as 250 or 250.50.':'';$('ferr').textContent=er;if(er)return;
+ save(editing||crypto.randomUUID(),{name,videos:+v,owed,note:$('ft').value.trim()});$('dlg').close()};
+$('del').onclick=()=>{const id=editing,r=rows.get(id);$('dlg').close();if(!r)return;save(id,null);toast(r.name+' deleted',()=>save(id,r))};
+
+function hideToast(){clearTimeout(tt);$('toast').hidden=true}
+function toast(m,fn){undoFn=fn||null;$('tt').textContent=m;$('undo').hidden=!fn;$('toast').hidden=false;clearTimeout(tt);tt=setTimeout(hideToast,8000)}
+$('undo').onclick=()=>{undoFn?.();undoFn=null;hideToast()};
+
+$('rekey').onclick=()=>{$('k2').value='';$('kerr').textContent='';$('kcopy').textContent='Copy';$('kdlg').showModal()};$('kcancel').onclick=()=>$('kdlg').close();
+$('kform').onsubmit=e=>{e.preventDefault();busy(e.target,async()=>{try{if($('k2').value.trim().length<8)throw 0;const m=await wrap(await crypto.subtle.exportKey('raw',dk),$('k2').value);await db.doc('vault/meta').set(m);meta=m;$('k2').value='';$('kdlg').close();toast('Access key changed')}
+ catch{$('kerr').textContent='Key not changed. It needs 8 characters or more, and this browser must allow site storage.'}})};
+// Backups hold the encrypted entries, so they open only with the key in use when they were made.
+$('backup').onclick=()=>{const o={};for(const p of paths())o[p]=snap(p).data();const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({app:'video-tracker',docs:o})],{type:'application/json'}));a.download='ugc-tracker-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
+$('restore').onchange=async e=>{const f=e.target.files[0];if(!f)return;const old=paths().map(p=>[p,localStorage.getItem(PRE+p)]);
+ try{const j=JSON.parse(await f.text()),d=Object.entries(j.docs);if(j.app!='video-tracker'||!j.docs['vault/meta']?.ct||!d.every(([p,v])=>/^(vault\/meta|people\/[\w-]+)$/.test(p)&&typeof v.iv=='string'&&typeof v.ct=='string'))throw 0;
+  if(old.length&&!confirm('Replace everything saved in this browser with the backup?'))return;
+  try{for(const[p]of old)localStorage.removeItem(PRE+p);for(const[p,v]of d)localStorage.setItem(PRE+p,JSON.stringify(v))}
+  catch(x){for(const p of paths())localStorage.removeItem(PRE+p);for(const[p,v]of old)localStorage.setItem(PRE+p,v);throw x}
+  await boot()}catch{$('lockerr').textContent='That file could not be restored. Nothing was changed.'}finally{e.target.value=''}};
+boot();
+}
+</script></body></html>
