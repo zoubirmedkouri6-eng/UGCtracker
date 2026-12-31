@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>UGC tracker</title>
-<meta name="claude:search" content="A key-protected tracker for people, how many videos each has filmed, the price per video and how much each owes. You enter an access key to unlock it, then add, edit, search, sort and settle entries. Each person has their own color. Marking someone paid resets their videos while the total stays. French and English. Entries are encrypted with the key. Dark blue header with one outlined pastel card per person; a locked ledger or small CRM.">
+<meta name="claude:search" content="A key-protected tracker for people, how many videos each has filmed, the price per video and how much each owes. You enter an access key to unlock it, then add, edit, search, sort and settle entries. Each person has their own color. Marking someone paid resets their videos while the total stays. French and English. Entries are encrypted with the key. Dark blue header with one outlined pastel card per person, which can be dragged into any order like a playlist; a locked ledger or small CRM.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@700&family=Red+Hat+Text:wght@400;500;700&display=swap">
 <style>
@@ -51,7 +51,9 @@ header{background:var(--band);color:#fff;padding-block:22px 26px}
 .card{border:2px solid var(--ink);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
 .who{background:var(--c);color:#0b1f4b;border-bottom:2px solid var(--ink);padding:10px 10px 10px 16px;display:flex;gap:10px;align-items:center;justify-content:space-between;min-height:76px}
 .who h2{font-size:22px;line-height:1.15;overflow-wrap:anywhere}.who p{font-size:14px}.who button{flex:none;background:#fff;color:#0b1f4b;border:1.5px solid #0b1f4b}.who .set{background:none;border:0;padding:0;min-height:32px;font-size:14px;text-decoration:underline}
-.nums{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;padding:14px 16px;flex:1}.nums span.l{display:block;font-size:14px;color:var(--soft);margin-bottom:4px}.nums>div:last-child{text-align:end}.nums .amt{font:700 24px/44px "Red Hat Display",sans-serif;overflow-wrap:anywhere}.nums .nt{grid-column:1/-1;font-size:14px;text-align:start;overflow-wrap:anywhere}
+.who>div{flex:1}.who .grip{width:36px;padding:0;margin-left:-8px;background:none;border-color:transparent;cursor:grab;touch-action:none;display:grid;place-items:center}.grip svg{width:16px;height:24px}.who{-webkit-user-select:none;user-select:none}.dragging,.dragging *{cursor:grabbing!important;-webkit-user-select:none;user-select:none}
+.hole{border-style:dashed;opacity:.35}.ghost{position:fixed;z-index:20;margin:0;pointer-events:none;background:var(--bg);box-shadow:0 14px 34px #0009;transform:rotate(1.5deg) scale(1.02)}@media(hover:hover){.card:has(.grip) .who{cursor:grab}}
+.nums{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;padding:14px 16px;flex:1}.nums span.l{display:block;font-size:14px;color:var(--soft);margin-bottom:4px}.nums>div:nth-child(2){text-align:end}.nums .amt{font:700 24px/44px "Red Hat Display",sans-serif;overflow-wrap:anywhere}.nums .nt{grid-column:1/-1;font-size:14px;text-align:start;overflow-wrap:anywhere}
 .step{display:inline-flex;align-items:center;gap:4px}.step button{width:44px;padding:0;font-size:22px;border:1.5px solid var(--soft)}.step b{min-width:2ch;text-align:center;font-size:20px}.step button:disabled{opacity:.35;cursor:default}
 .pay{margin:0 16px 16px;background:var(--ink);color:var(--bg);border-color:var(--ink)}
 #empty{padding:56px 0;text-align:center;display:grid;gap:14px;justify-items:center}
@@ -67,7 +69,7 @@ dialog{max-height:calc(100% - 24px);overflow:auto;border:2px solid var(--ink);bo
 <div class="sum"><p><b id="sp"></b>people</p><p><b id="sv"></b>videos filmed in total</p><p><b id="so"></b>still owed in total</p></div></div></header>
 <div class="in">
 <div class="tools"><input id="q" type="search" placeholder="Search names or notes" aria-label="Search names or notes">
-<select id="sort" aria-label="Sort by"><option value="name">Name</option><option value="videos">Most videos to pay</option><option value="owed">Highest amount owed</option></select>
+<select id="sort" aria-label="Sort by"><option value="pos">My order</option><option value="name">Name</option><option value="videos">Most videos to pay</option><option value="owed">Highest amount owed</option></select>
 <button class="go" id="add">Add person</button></div>
 <p class="err" id="bad" role="status"></p>
 <ul id="rows"></ul>
@@ -127,7 +129,7 @@ async function openCloud(key){vid=await vaultId(key);await pull();const has=D.ha
   if(ok&&(!has||confirm(tr('Replace the online entries for this key with the backup?')))){const docs={};for(const p of paths())docs[p]=snap(p).data();await rpc('ugc_import',{v:vid,docs,replace_all:has});await pull();if(D.has('vault/meta'))for(const p of paths())localStorage.removeItem(PRE+p)}
   restoring=false}
  return D.has('vault/meta')?'':'No tracker uses this key. Check for a typo, or create a new tracker.'}
-let db=null,dk=null,meta=null,rows=new Map,stop=null,seq=0,cache=new Map,cur='MAD',editing=null,undoFn=null,tt=0,idle=0,bad=0,loaded=false;
+let db=null,dk=null,meta=null,rows=new Map,stop=null,seq=0,cache=new Map,cur='MAD',editing=null,undoFn=null,drag=null,tt=0,idle=0,bad=0,loaded=false;
 const pend=new Map,chain=new Map;
 // Language: page text is written in English and looked up here for French.
 const FR={
@@ -170,6 +172,9 @@ const FR={
 "The old key stops working in this tracker. Save the new one first.": "L'ancienne clé ne marchera plus pour ce suivi. Notez d'abord la nouvelle.",
 "Undo": "Annuler",
 "Language": "Langue",
+"My order": "Mon ordre",
+"Drag to change the order": "Glissez pour changer l'ordre",
+"Move {n}, position {i} of {t}": "Déplacer {n}, position {i} sur {t}",
 "More options": "Plus d'options",
 "Color": "Couleur",
 "Color {n}": "Couleur {n}",
@@ -288,7 +293,7 @@ $('suggest').onclick=()=>{$('newkey').value=newKey()};$('copy').onclick=e=>copy(
 
 function enter(){$('key').value=$('newkey').value='';$('lock').hidden=true;$('app').hidden=false;loaded=false;wake();draw();
  stop=db.collection('people').onSnapshot(s=>load(s.docs),()=>{$('bad').say='Could not reach the online data. Trying again…'})}
-function lock(){try{stop?.()}catch{}stop=null;seq++;dk=null;cur='MAD';rows=new Map;cache.clear();undoFn=null;hideToast();for(const d of['dlg','kdlg'])$(d).close();
+function lock(){endDrag(false);try{stop?.()}catch{}stop=null;seq++;dk=null;cur='MAD';rows=new Map;cache.clear();undoFn=null;hideToast();for(const d of['dlg','kdlg'])$(d).close();
  for(const i of['fn','fp','fv','fo','fd','ft','k2','q'])$(i).value='';$('rows').textContent='';for(const i of['sp','sv','so'])$(i).textContent='';
  $('app').hidden=true;$('lock').hidden=false;show('unlock','Locked. Enter the key to open it again.');$('key').focus()}
 $('lockbtn').onclick=lock;
@@ -311,18 +316,18 @@ const COLORS=['#FFDBBA','#5CC2C6','#FA85B9','#A4E9FF','#C387C2','#D4F1D8','#FF88
 const has=r=>Number.isInteger(r.color)&&r.color>=0&&r.color<COLORS.length;
 function colors(){const m=new Map,n=COLORS.map(()=>0),next=()=>n.indexOf(Math.min(...n));for(const[id,r]of rows)if(has(r)){m.set(id,r.color);n[r.color]++}
  for(const id of[...rows.keys()].sort())if(!m.has(id)){const c=next();m.set(id,c);n[c]++}return{of:id=>m.get(id),next:next()}}
-function draw(){const cs=colors();const a=document.activeElement,f=a?.dataset?.a&&[a.dataset.a,a.closest('li').dataset.id];
+function draw(){if(drag?.on)return;const cs=colors();const a=document.activeElement,f=a?.dataset?.a&&[a.dataset.a,a.closest('li').dataset.id];
  const all=[...rows],q=$('q').value.trim().toLowerCase(),s=$('sort').value;
  $('sp').textContent=all.length;$('sv').textContent=all.reduce((n,[,r])=>n+r.videos+(r.done||0),0);$('so').textContent=money(all.reduce((n,[,r])=>n+Math.round(r.owed*100),0)/100);$('cur').value=cur;
- const l=all.filter(([,r])=>(r.name+' '+(r.note||'')).toLowerCase().includes(q)).sort(([,x],[,y])=>(s=='name'?0:y[s]-x[s])||x.name.localeCompare(y.name));
- $('rows').innerHTML=l.map(([id,r])=>`<li class="card" data-id="${esc(id)}" style="--c:${COLORS[cs.of(id)]}"><div class="who"><div><h2 class="nm">${esc(r.name)}</h2>${r.price?`<p>${esc(tr('{m} per video',{m:money(r.price)}))}</p>`:`<button class="set" data-a="price">${tr('Set price per video')}</button>`}</div><button data-a="edit">${tr('Edit')}</button></div>
+ const l=all.filter(([,r])=>(r.name+' '+(r.note||'')).toLowerCase().includes(q)).sort(([,x],[,y])=>(s=='name'?0:s=='pos'?(x.pos??1e15)-(y.pos??1e15):y[s]-x[s])||x.name.localeCompare(y.name));
+ $('rows').innerHTML=l.map(([id,r],i)=>`<li class="card" data-id="${esc(id)}" style="--c:${COLORS[cs.of(id)]}"><div class="who">${!q&&l.length>1?`<button class="grip" data-a="grip" title="${esc(tr('Drag to change the order'))}" aria-label="${esc(tr('Move {n}, position {i} of {t}',{n:r.name,i:i+1,t:l.length}))}"><svg viewBox="0 0 16 24" fill="currentColor" aria-hidden="true"><circle cx="4" cy="4" r="2"/><circle cx="12" cy="4" r="2"/><circle cx="4" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="4" cy="20" r="2"/><circle cx="12" cy="20" r="2"/></svg></button>`:''}<div><h2 class="nm">${esc(r.name)}</h2>${r.price?`<p>${esc(tr('{m} per video',{m:money(r.price)}))}</p>`:`<button class="set" data-a="price">${tr('Set price per video')}</button>`}</div><button data-a="edit">${tr('Edit')}</button></div>
 <div class="nums"><div><span class="l">${tr('Videos to pay')}</span><span class="step"><button data-a="less" aria-label="${esc(tr('One video fewer for {n}',{n:r.name}))}"${r.videos?'':' disabled'}>−</button><b>${esc(r.videos)}</b><button data-a="more" aria-label="${esc(tr('One video more for {n}',{n:r.name}))}">+</button></span></div><div><span class="l">${tr('Owes')}</span><div class="amt">${esc(r.owed||r.videos?money(r.owed):tr('Settled'))}</div></div>${r.note?`<p class="nt">${esc(r.note)}</p>`:''}</div>${r.owed||r.videos?`<button class="pay" data-a="paid">${tr('Mark paid')}</button>`:''}</li>`).join('');
  $('rows').hidden=!l.length;$('empty').hidden=!!l.length;$('emptyt').say=!loaded?'Loading entries…':all.length?'No match':'No one here yet';$('emptyp').say=!loaded?'':all.length?'Try another name or note.':'Add the first person with their videos and what they owe.';
  $('bad').say=bad?tr('{n} entries could not be read with this key.',{n:bad}):'';
  if(f)$('rows').querySelector(`li[data-id="${CSS.escape(f[1])}"] [data-a="${f[0]}"]`)?.focus()}
 $('q').oninput=$('sort').onchange=draw;
 $('cur').onchange=()=>{cur=$('cur').value;draw();save('settings',{cur})};
-$('rows').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const id=b.closest('li').dataset.id,r=rows.get(id),a=b.dataset.a;if(!r)return;
+$('rows').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const id=b.closest('li').dataset.id,r=rows.get(id),a=b.dataset.a;if(!r||a=='grip')return;
  if(a=='edit'||a=='price')form(id,a=='price');else if(a=='paid'){save(id,{...r,owed:0,videos:0,done:(r.done||0)+r.videos});
   toast(tr('{n} marked as paid',{n:r.name}),()=>{const n=rows.get(id);if(n)save(id,{...n,owed:cents(n.owed+r.owed),videos:n.videos+r.videos,done:Math.max(0,(n.done||0)-r.videos)})})}
  else{const up=a=='more',price=r.price||0;if(!up&&!r.videos)return;
@@ -341,7 +346,8 @@ $('fp').oninput=$('fv').oninput=fill;$('fo').oninput=()=>{owedTyped=$('fo').valu
 $('add').onclick=()=>form(null);$('cancel').onclick=()=>$('dlg').close();
 $('edit').onsubmit=e=>{e.preventDefault();const name=$('fn').value.trim(),v=$('fv').value.trim()||'0',owed=num($('fo').value),price=num($('fp').value),done=$('fd').value.trim()||'0';
  const er=!name?'Enter a name.':!(price>=0)?'Enter the price as a number, such as 100.':!/^\d{1,7}$/.test(v)||!/^\d{1,7}$/.test(done)?'Videos must be a whole number, such as 12.':!(owed>=0)?'Enter the amount as a number, such as 250 or 250.50.':'';$('ferr').say=er;if(er){if(!/^\d{1,7}$/.test(done))$('fm').open=true;return}
- save(editing||crypto.randomUUID(),{name,price,videos:+v,done:+done,color:+$('edit').elements.color.value,owed,note:$('ft').value.trim()});$('dlg').close()};
+ const old=rows.get(editing),ps=[...rows.values()].map(r=>r.pos).filter(Number.isFinite);
+ save(editing||crypto.randomUUID(),{...(old||(ps.length?{pos:Math.max(...ps)+1}:{})),name,price,videos:+v,done:+done,color:+$('edit').elements.color.value,owed,note:$('ft').value.trim()});$('dlg').close()};
 $('del').onclick=()=>{const id=editing,r=rows.get(id);$('dlg').close();if(!r)return;save(id,null);toast(tr('{n} deleted',{n:r.name}),()=>save(id,r))};
 
 function hideToast(){clearTimeout(tt);$('toast').hidden=true}
@@ -360,6 +366,34 @@ $('restore').onchange=async e=>{const f=e.target.files[0];if(!f)return;const old
   catch(x){for(const p of paths())localStorage.removeItem(PRE+p);for(const[p,v]of old)localStorage.setItem(PRE+p,v);throw x}
   restoring=CLOUD;await boot()}catch{$('lockerr').say='That file could not be restored. Nothing was changed.'}finally{e.target.value=''}};
 addEventListener('beforeunload',e=>{if(pend.size)e.preventDefault()});
+// Drag cards into any order, like a playlist. The order is kept as "pos" on each person.
+function reorder(ids,id){const at=ids.indexOf(id),p=i=>rows.get(ids[i])?.pos,rest=ids.filter(x=>x!=id).map(x=>rows.get(x)?.pos);$('sort').value='pos';
+ const tidy=rest.every((v,i)=>Number.isFinite(v)&&(!i||v-rest[i-1]>1e-6)),a=p(at-1),b=p(at+1);
+ if(tidy&&rest.length){save(id,{...rows.get(id),pos:at==0?b-1:at==ids.length-1?a+1:(a+b)/2});return}
+ ids.forEach((x,i)=>{const r=rows.get(x);if(r&&r.pos!==i)save(x,{...r,pos:i})})}
+const cards=()=>[...$('rows').children],idsNow=()=>cards().map(c=>c.dataset.id),calm=matchMedia('(prefers-reduced-motion:reduce)');
+function place(li,to){const all=cards(),from=all.indexOf(li);if(to==from)return;const was=new Map(all.map(c=>[c,[c.offsetLeft,c.offsetTop]]));
+ // Move the neighbours, never the held card, so a finger keeps its grip on phones.
+ if(to>from)for(const c of all.slice(from+1,to+1))li.before(c);else for(const c of all.slice(to,from).reverse())li.after(c);
+ if(!calm.matches)for(const c of all){const[x,y]=was.get(c),dx=x-c.offsetLeft,dy=y-c.offsetTop;if(c!=li&&(dx||dy))c.animate([{transform:`translate(${dx}px,${dy}px)`},{transform:'none'}],{duration:160,easing:'ease-out'})}}
+function startDrag(){const{li,x,y}=drag,b=li.getBoundingClientRect(),g=li.cloneNode(true);drag.on=true;drag.from=idsNow();drag.dx=x-b.left;drag.dy=y-b.top;
+ g.removeAttribute('data-id');g.setAttribute('aria-hidden','true');g.classList.add('ghost');g.style.width=b.width+'px';g.style.height=b.height+'px';document.body.append(g);drag.g=g;li.classList.add('hole');document.body.classList.add('dragging');drag.raf=requestAnimationFrame(step)}
+function step(){if(!drag?.on)return;const{li,g,x,y}=drag,edge=80,h=innerHeight;
+ if(y<edge)scrollBy(0,-(edge-y)/5);else if(y>h-edge)scrollBy(0,(y-h+edge)/5);
+ g.style.left=x-drag.dx+'px';g.style.top=y-drag.dy+'px';
+ const u=$('rows').getBoundingClientRect(),o=$('rows'),px=x-u.left+o.offsetLeft,py=y-u.top+o.offsetTop,all=cards(),from=all.indexOf(li);
+ let to=all.findIndex(c=>px>=c.offsetLeft&&px<=c.offsetLeft+c.offsetWidth&&py>=c.offsetTop&&py<=c.offsetTop+c.offsetHeight);
+ if(to<0&&py>all.at(-1).offsetTop+all.at(-1).offsetHeight)to=all.length-1;if(to<0&&py<all[0].offsetTop)to=0;
+ if(to>=0&&to!=from){const c=all[to],one=c.offsetLeft==li.offsetLeft,mid=c.offsetTop+c.offsetHeight/2;if(!one||(to>from?py>mid:py<mid))place(li,to)}
+ drag.raf=requestAnimationFrame(step)}
+function endDrag(keep){const d=drag;drag=null;if(!d?.on)return;cancelAnimationFrame(d.raf);d.g.remove();d.li.classList.remove('hole');document.body.classList.remove('dragging');
+ const ids=idsNow();if(keep&&dk&&ids.join()!=d.from.join()&&ids.every(i=>rows.has(i)))reorder(ids,d.li.dataset.id);if(dk)draw()}
+$('rows').addEventListener('pointerdown',e=>{if(drag||e.button||!e.isPrimary)return;const grip=e.target.closest('.grip'),bar=e.pointerType=='mouse'&&e.target.closest('.who')&&!e.target.closest('button');
+ const li=e.target.closest('.card');if(!li||!li.querySelector('.grip')||!(grip||bar))return;drag={li,id:e.pointerId,x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY}});
+addEventListener('pointermove',e=>{if(e.pointerId!==drag?.id)return;drag.x=e.clientX;drag.y=e.clientY;if(!drag.on&&Math.hypot(drag.x-drag.x0,drag.y-drag.y0)>5)startDrag()});
+addEventListener('pointerup',e=>{if(e.pointerId===drag?.id)endDrag(true)});addEventListener('pointercancel',e=>{if(e.pointerId===drag?.id)endDrag(false)});
+addEventListener('keydown',e=>{if(e.key=='Escape'&&drag)return endDrag(false);const g=e.target.closest?.('.grip'),by={ArrowUp:-1,ArrowLeft:-1,ArrowDown:1,ArrowRight:1}[e.key];if(!g||!by||drag)return;e.preventDefault();
+ const ids=idsNow(),id=g.closest('li').dataset.id,i=ids.indexOf(id),j=i+by;if(j<0||j>=ids.length)return;ids.splice(i,1);ids.splice(j,0,id);reorder(ids,id)});
 addEventListener('click',e=>{const m=$('menu');if(m.open&&(!m.contains(e.target)||e.target.closest('.menu button')))m.open=false});addEventListener('keydown',e=>{if(e.key=='Escape'&&$('menu').open){$('menu').open=false;$('menu').firstElementChild.focus()}});
 setLang(lang);boot();
 }
