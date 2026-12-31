@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>UGC tracker</title>
-<meta name="claude:search" content="A key-protected tracker for people, how many videos each has filmed and how much each owes. You enter an access key to unlock it, then add, edit, search, sort and settle entries. Entries are encrypted with the key. Dark blue header with a clean table; a locked ledger or small CRM.">
+<meta name="claude:search" content="A key-protected tracker for people, how many videos each has filmed, the price per video and how much each owes. You enter an access key to unlock it, then add, edit, search, sort and settle entries. Entries are encrypted with the key. Dark blue header with a clean table; a locked ledger or small CRM.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@700&family=Red+Hat+Text:wght@400;500;700&display=swap">
 <style>
@@ -51,7 +51,7 @@ td.nm{font-weight:700;overflow-wrap:anywhere}td small{display:block;font-weight:
 .owe{font-weight:700;color:var(--hot)}.acts{text-align:end;white-space:nowrap}
 #empty{padding:56px 0;text-align:center;display:grid;gap:14px;justify-items:center}
 #toast{position:fixed;inset-inline:16px;bottom:16px;margin:auto;width:fit-content;max-width:calc(100% - 32px);background:#0b1f4b;color:#fff;border:1px solid #8794bd;border-radius:8px;padding:8px 14px;display:flex;gap:14px;align-items:center}#toast button{background:none;color:#fff;border-color:#8794bd}
-dialog{border:0;border-radius:10px;background:var(--bg);color:var(--ink);width:min(440px,calc(100% - 32px));padding:24px}dialog::backdrop{background:#070f26b3}dialog form{display:grid;gap:14px}dialog input{width:100%}.end{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}.end .del{margin-inline-end:auto;color:var(--hot)}
+dialog{border:0;border-radius:10px;background:var(--bg);color:var(--ink);width:min(440px,calc(100% - 32px));padding:24px}dialog::backdrop{background:#070f26b3}dialog form{display:grid;gap:14px}dialog input{width:100%}#fh{font-size:14px;color:var(--soft);margin-top:-8px}td .set{min-height:44px;padding:4px 0;border:0;background:none;color:var(--hot);text-decoration:underline;font-size:14px}.end{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}.end .del{margin-inline-end:auto;color:var(--hot)}
 @media(max-width:600px){thead{display:none}tr{display:grid;grid-template-columns:1fr auto;gap:8px;padding-block:14px;border-bottom:1px solid var(--line);align-items:center}td{border:0;padding:0}td.owe{text-align:end}.sum{gap:10px}}
 </style>
 <main id="app" hidden>
@@ -68,8 +68,9 @@ dialog{border:0;border-radius:10px;background:var(--bg);color:var(--ink);width:m
 </div></main>
 <dialog id="dlg" aria-labelledby="dt"><form id="edit" novalidate><h2 id="dt"></h2>
 <label for="fn">Name<input id="fn" maxlength="120" autocomplete="off"></label>
+<label for="fp">Price per video<input id="fp" inputmode="decimal" autocomplete="off"></label>
 <label for="fv">Videos filmed<input id="fv" inputmode="numeric" autocomplete="off"></label>
-<label for="fo">Amount owed<input id="fo" inputmode="decimal" autocomplete="off"></label>
+<label for="fo">Amount owed<input id="fo" inputmode="decimal" autocomplete="off" aria-describedby="fh"></label><p id="fh"></p>
 <label for="ft">Note (optional)<input id="ft" maxlength="300" autocomplete="off"></label>
 <p class="err" id="ferr" role="alert"></p>
 <div class="end"><button type="button" class="del" id="del">Delete</button><button type="button" id="cancel">Cancel</button><button class="go">Save</button></div></form></dialog>
@@ -116,7 +117,7 @@ async function openCloud(key){vid=await vaultId(key);await pull();const has=D.ha
   if(ok&&(!has||confirm('Replace the online entries for this key with the backup?'))){const docs={};for(const p of paths())docs[p]=snap(p).data();await rpc('ugc_import',{v:vid,docs,replace_all:has});await pull();if(D.has('vault/meta'))for(const p of paths())localStorage.removeItem(PRE+p)}
   restoring=false}
  return D.has('vault/meta')?'':'No tracker uses this key. Check for a typo, or create a new tracker.'}
-let db=null,dk=null,meta=null,rows=new Map,stop=null,seq=0,cache=new Map,cur='EUR',editing=null,undoFn=null,tt=0,idle=0,bad=0,loaded=false;
+let db=null,dk=null,meta=null,rows=new Map,stop=null,seq=0,cache=new Map,cur='MAD',editing=null,undoFn=null,tt=0,idle=0,bad=0,loaded=false;
 const pend=new Map,chain=new Map;
 
 const newKey=()=>{const a='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';return Array.from(rnd(20),(x,i)=>(i&&i%4==0?'-':'')+a[x%32]).join('')};
@@ -162,8 +163,8 @@ $('suggest').onclick=()=>{$('newkey').value=newKey()};$('copy').onclick=e=>copy(
 
 function enter(){$('key').value=$('newkey').value='';$('lock').hidden=true;$('app').hidden=false;loaded=false;wake();draw();
  stop=db.collection('people').onSnapshot(s=>load(s.docs),()=>{$('bad').textContent='Could not reach the online data. Trying again…'})}
-function lock(){try{stop?.()}catch{}stop=null;seq++;dk=null;rows=new Map;cache.clear();undoFn=null;hideToast();for(const d of['dlg','kdlg'])$(d).close();
- for(const i of['fn','fv','fo','ft','k2','q'])$(i).value='';$('rows').textContent='';for(const i of['sp','sv','so'])$(i).textContent='';
+function lock(){try{stop?.()}catch{}stop=null;seq++;dk=null;cur='MAD';rows=new Map;cache.clear();undoFn=null;hideToast();for(const d of['dlg','kdlg'])$(d).close();
+ for(const i of['fn','fp','fv','fo','ft','k2','q'])$(i).value='';$('rows').textContent='';for(const i of['sp','sv','so'])$(i).textContent='';
  $('app').hidden=true;$('lock').hidden=false;show('unlock','Locked. Enter the key to open it again.');$('key').focus()}
 $('lockbtn').onclick=lock;
 function wake(){clearTimeout(idle);if(dk)idle=setTimeout(lock,15*60000)}
@@ -184,21 +185,30 @@ function draw(){const a=document.activeElement,f=a?.dataset?.a&&[a.dataset.a,a.c
  const all=[...rows],q=$('q').value.trim().toLowerCase(),s=$('sort').value;
  $('sp').textContent=all.length;$('sv').textContent=all.reduce((n,[,r])=>n+r.videos,0);$('so').textContent=money(all.reduce((n,[,r])=>n+Math.round(r.owed*100),0)/100);$('cur').value=cur;
  const l=all.filter(([,r])=>(r.name+' '+(r.note||'')).toLowerCase().includes(q)).sort(([,x],[,y])=>(s=='name'?0:y[s]-x[s])||x.name.localeCompare(y.name));
- $('rows').innerHTML=l.map(([id,r])=>`<tr data-id="${esc(id)}"><td class="nm">${esc(r.name)}${r.note?`<small>${esc(r.note)}</small>`:''}</td><td><span class="step"><button data-a="less" aria-label="One video fewer for ${esc(r.name)}"${r.videos?'':' disabled'}>−</button><b>${esc(r.videos)}</b><button data-a="more" aria-label="One video more for ${esc(r.name)}">+</button></span></td><td class="${r.owed?'owe':''}">${esc(r.owed?money(r.owed):'Settled')}</td><td class="acts">${r.owed?'<button data-a="paid">Mark paid</button> ':''}<button data-a="edit">Edit</button></td></tr>`).join('');
+ $('rows').innerHTML=l.map(([id,r])=>`<tr data-id="${esc(id)}"><td class="nm">${esc(r.name)}${r.price?`<small>${esc(money(r.price))} per video</small>`:'<div><button class="set" data-a="price">Set price per video</button></div>'}${r.note?`<small>${esc(r.note)}</small>`:''}</td><td><span class="step"><button data-a="less" aria-label="One video fewer for ${esc(r.name)}"${r.videos?'':' disabled'}>−</button><b>${esc(r.videos)}</b><button data-a="more" aria-label="One video more for ${esc(r.name)}">+</button></span></td><td class="${r.owed?'owe':''}">${esc(r.owed?money(r.owed):'Settled')}</td><td class="acts">${r.owed?'<button data-a="paid">Mark paid</button> ':''}<button data-a="edit">Edit</button></td></tr>`).join('');
  $('tbl').hidden=!l.length;$('empty').hidden=!!l.length;$('emptyt').textContent=!loaded?'Loading entries…':all.length?'No match':'No one here yet';$('emptyp').textContent=!loaded?'':all.length?'Try another name or note.':'Add the first person with their videos and what they owe.';
  $('bad').textContent=bad?bad+(bad>1?' entries':' entry')+' could not be read with this key.':'';
  if(f)$('rows').querySelector(`tr[data-id="${CSS.escape(f[1])}"] [data-a="${f[0]}"]`)?.focus()}
 $('q').oninput=$('sort').onchange=draw;
 $('cur').onchange=()=>{cur=$('cur').value;draw();save('settings',{cur})};
 $('rows').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const id=b.closest('tr').dataset.id,r=rows.get(id),a=b.dataset.a;if(!r)return;
- if(a=='edit')form(id);else if(a=='paid'){save(id,{...r,owed:0});toast(r.name+' marked as paid',()=>{const n=rows.get(id);if(n)save(id,{...n,owed:r.owed})})}
- else save(id,{...r,videos:Math.max(0,r.videos+(a=='more'?1:-1))})};
+ if(a=='edit'||a=='price')form(id,a=='price');else if(a=='paid'){save(id,{...r,owed:0});toast(r.name+' marked as paid',()=>{const n=rows.get(id);if(n)save(id,{...n,owed:r.owed})})}
+ else{const up=a=='more',price=r.price||0;if(!up&&!r.videos)return;
+  // Removing a video takes its price off, but never below zero (it may already be paid).
+  const owed=up?cents(r.owed+price):Math.max(0,cents(r.owed-price)),dv=up?1:-1,d=cents(owed-r.owed);save(id,{...r,videos:r.videos+dv,owed});
+  toast(`${r.name}: 1 video ${up?'added':'removed'}${d?', '+(d>0?'+':'−')+money(Math.abs(d)):''}`,()=>{const n=rows.get(id);if(n)save(id,{...n,videos:Math.max(0,n.videos-dv),owed:Math.max(0,cents(n.owed-d))})})}};
+function cents(n){return Math.round(n*100)/100}
 
-function form(id){editing=id;const r=rows.get(id)||{name:'',videos:'',owed:'',note:''};$('dt').textContent=id?'Edit person':'Add person';$('fn').value=r.name;$('fv').value=r.videos;$('fo').value=r.owed===''?'':String(r.owed).includes('.')?r.owed.toFixed(2):r.owed;$('ft').value=r.note||'';$('ferr').textContent='';$('del').hidden=!id;$('dlg').showModal();$('fn').focus()}
+const amt=n=>n?(Number.isInteger(n)?String(n):n.toFixed(2)):'';let owedTyped=false;
+function form(id,price){editing=id;owedTyped=false;const r=rows.get(id)||{name:'',videos:'',owed:0,note:''};$('dt').textContent=id?'Edit person':'Add person';$('fn').value=r.name;$('fp').value=amt(r.price);$('fv').value=r.videos;$('fo').value=id?amt(r.owed)||'0':'';$('ft').value=r.note||'';$('ferr').textContent='';
+ $('fh').textContent=id?'Changes by itself when you change the number of videos.':'Fills in by itself: price × videos. You can change it.';$('del').hidden=!id;$('dlg').showModal();$(price?'fp':'fn').focus()}
+// Fill in the amount owed until the person types their own.
+function fill(){if(owedTyped)return;const p=num($('fp').value),v=$('fv').value.trim()||'0';if(!(p>=0)||!/^\d{1,7}$/.test(v))return;const r=rows.get(editing);$('fo').value=amt(r?Math.max(0,cents(r.owed+(v-r.videos)*p)):cents(v*p))||'0'}
+$('fp').oninput=$('fv').oninput=fill;$('fo').oninput=()=>{owedTyped=$('fo').value.trim()!=''};
 $('add').onclick=()=>form(null);$('cancel').onclick=()=>$('dlg').close();
-$('edit').onsubmit=e=>{e.preventDefault();const name=$('fn').value.trim(),v=$('fv').value.trim()||'0',owed=num($('fo').value);
- const er=!name?'Enter a name.':!/^\d{1,7}$/.test(v)?'Videos must be a whole number, such as 12.':!(owed>=0)?'Enter the amount as a number, such as 250 or 250.50.':'';$('ferr').textContent=er;if(er)return;
- save(editing||crypto.randomUUID(),{name,videos:+v,owed,note:$('ft').value.trim()});$('dlg').close()};
+$('edit').onsubmit=e=>{e.preventDefault();const name=$('fn').value.trim(),v=$('fv').value.trim()||'0',owed=num($('fo').value),price=num($('fp').value);
+ const er=!name?'Enter a name.':!(price>=0)?'Enter the price as a number, such as 100.':!/^\d{1,7}$/.test(v)?'Videos must be a whole number, such as 12.':!(owed>=0)?'Enter the amount as a number, such as 250 or 250.50.':'';$('ferr').textContent=er;if(er)return;
+ save(editing||crypto.randomUUID(),{name,price,videos:+v,owed,note:$('ft').value.trim()});$('dlg').close()};
 $('del').onclick=()=>{const id=editing,r=rows.get(id);$('dlg').close();if(!r)return;save(id,null);toast(r.name+' deleted',()=>save(id,r))};
 
 function hideToast(){clearTimeout(tt);$('toast').hidden=true}
