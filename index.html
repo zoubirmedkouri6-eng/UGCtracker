@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>UGC tracker</title>
-<meta name="claude:search" content="A key-protected tracker for people, how many videos each has filmed, the price per video and how much each owes. You enter an access key to unlock it, then add, edit, search, sort and settle entries. Marking someone paid resets their videos while the total stays. French and English. Entries are encrypted with the key. Dark blue header with a clean table; a locked ledger or small CRM.">
+<meta name="claude:search" content="A key-protected tracker for people, how many videos each has filmed, the price per video and how much each owes. You enter an access key to unlock it, then add, edit, search, sort and settle entries. Each person has their own color. Marking someone paid resets their videos while the total stays. French and English. Entries are encrypted with the key. Dark blue header with a clean table; a locked ledger or small CRM.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@700&family=Red+Hat+Text:wght@400;500;700&display=swap">
 <style>
@@ -47,12 +47,12 @@ header button:not([aria-pressed=true]){background:transparent;color:#fff;border-
 .sum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:28px}.sum b{display:block;font:700 clamp(22px,5vw,42px)/1.1 "Red Hat Display",sans-serif;overflow-wrap:anywhere}
 .tools{display:flex;flex-wrap:wrap;gap:10px;padding-block:22px}.tools input{flex:1 1 200px}
 table{width:100%;border-collapse:collapse}th{text-align:start;color:var(--soft);font-weight:500}th,td{padding:10px 8px;border-bottom:1px solid var(--line)}
-td.nm{font-weight:700;overflow-wrap:anywhere}td small{display:block;font-weight:400;font-size:14px;color:var(--soft)}
+td.nm{font-weight:700;overflow-wrap:anywhere}.tag{display:inline-block;padding:4px 12px;border-radius:8px;color:#fff;max-width:100%}td small{margin-top:3px;display:block;font-weight:400;font-size:14px;color:var(--soft)}
 .step{display:inline-flex;align-items:center;gap:6px}.step button{width:44px;padding:0;font-size:20px}.step b{min-width:2.5ch;text-align:center}
 .owe{font-weight:700;color:var(--hot)}.acts{text-align:end;white-space:nowrap}
 #empty{padding:56px 0;text-align:center;display:grid;gap:14px;justify-items:center}
 #toast{position:fixed;inset-inline:16px;bottom:16px;margin:auto;width:fit-content;max-width:calc(100% - 32px);background:#0b1f4b;color:#fff;border:1px solid #8794bd;border-radius:8px;padding:8px 14px;display:flex;gap:14px;align-items:center}#toast button{flex:none;background:none;color:#fff;border-color:#8794bd}
-dialog{border:0;border-radius:10px;background:var(--bg);color:var(--ink);width:min(440px,calc(100% - 32px));padding:24px}dialog::backdrop{background:#070f26b3}dialog form{display:grid;gap:14px}dialog input{width:100%}#fh{font-size:14px;color:var(--soft);margin-top:-8px}td .set{min-height:44px;padding:4px 0;border:0;background:none;color:var(--hot);text-decoration:underline;font-size:14px}.end{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}.end .del{margin-inline-end:auto;color:var(--hot)}
+.sw{display:flex;flex-wrap:wrap;gap:8px}.sw input{appearance:none;width:44px;height:44px;min-height:0;padding:0;margin:0;border-radius:50%;border:4px solid var(--bg);background:var(--c);cursor:pointer}.sw input:checked{box-shadow:0 0 0 3px var(--ink)}fieldset{border:0;padding:0;margin:0}legend{font-weight:500;padding:0 0 5px}dialog{max-height:calc(100% - 24px);overflow:auto;border:0;border-radius:10px;background:var(--bg);color:var(--ink);width:min(440px,calc(100% - 32px));padding:24px}dialog::backdrop{background:#070f26b3}dialog form{display:grid;gap:14px}dialog input{width:100%}#fh{font-size:14px;color:var(--soft);margin-top:-8px}td .set{min-height:44px;padding:4px 0;border:0;background:none;color:var(--hot);text-decoration:underline;font-size:14px}.end{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}.end .del{margin-inline-end:auto;color:var(--hot)}
 @media(max-width:600px){thead{display:none}tr{display:grid;grid-template-columns:1fr auto;gap:8px;padding-block:14px;border-bottom:1px solid var(--line);align-items:center}td{border:0;padding:0}td.owe{text-align:end}.sum{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.sum p:last-child{grid-column:1/-1}}
 </style>
 <main id="app" hidden>
@@ -74,6 +74,7 @@ dialog{border:0;border-radius:10px;background:var(--bg);color:var(--ink);width:m
 <label for="fo">Amount owed<input id="fo" inputmode="decimal" autocomplete="off" aria-describedby="fh"></label><p id="fh"></p>
 <label for="fd" id="fdl">Videos already paid<input id="fd" inputmode="numeric" autocomplete="off"></label>
 <label for="ft">Note (optional)<input id="ft" maxlength="300" autocomplete="off"></label>
+<fieldset><legend>Color</legend><div class="sw" id="sw"></div></fieldset>
 <p class="err" id="ferr" role="alert"></p>
 <div class="end"><button type="button" class="del" id="del">Delete</button><button type="button" id="cancel">Cancel</button><button class="go">Save</button></div></form></dialog>
 <dialog id="kdlg" aria-labelledby="kt"><form id="kform"><h2 id="kt">Change access key</h2><p>The old key stops working in this tracker. Save the new one first.</p>
@@ -162,6 +163,8 @@ const FR={
 "The old key stops working in this tracker. Save the new one first.": "L'ancienne clé ne marchera plus pour ce suivi. Notez d'abord la nouvelle.",
 "Undo": "Annuler",
 "Language": "Langue",
+"Color": "Couleur",
+"Color {n}": "Couleur {n}",
 "Edit person": "Modifier la personne",
 "Edit": "Modifier",
 "Mark paid": "Marquer payé",
@@ -290,16 +293,21 @@ async function load(docs){const my=++seq,m=new Map;let b=0,c=cur;
  for(const id of pend.keys()){if(id=='settings'){c=cur;continue}rows.has(id)?m.set(id,rows.get(id)):m.delete(id)}
  rows=m;cur=c;bad=b;loaded=true;draw()}
 // Writes to one entry run in order; the screen updates at once.
-function save(id,v){const k=dk,ref=db.doc('people/'+id);if(id!='settings')v?rows.set(id,v):rows.delete(id);draw();pend.set(id,(pend.get(id)||0)+1);
+function save(id,v){const k=dk,ref=db.doc('people/'+id);if(id!='settings'){if(v&&!has(v))v={...v,color:colors().of(id)??colors().next};v?rows.set(id,v):rows.delete(id)}draw();pend.set(id,(pend.get(id)||0)+1);
  const p=(chain.get(id)||Promise.resolve()).then(async()=>{v?await ref.set(await seal(k,enc.encode(JSON.stringify(v)),id)):await ref.delete()})
  .catch(async()=>{alert(tr(CLOUD?'Your last change was not saved. Check your connection and try again.':'Your last change was not saved. This browser may be blocking or out of storage.'));try{const s=await db.doc('people/'+id).get();if(dk&&id!='settings'){s.exists?rows.set(id,await read(id,s.data())):rows.delete(id);draw()}}catch{}})
  .finally(()=>{const n=pend.get(id)-1;n?pend.set(id,n):pend.delete(id)});chain.set(id,p);return p}
 
-function draw(){const a=document.activeElement,f=a?.dataset?.a&&[a.dataset.a,a.closest('tr').dataset.id];
+// One color per person, white text readable on all. New people get the least used one.
+const COLORS=['#c2185b','#1d4ed8','#0f766e','#b45309','#7e22ce','#15803d','#b91c1c','#0e7490','#a21caf','#4d7c0f','#9a3412','#475569'];
+const has=r=>Number.isInteger(r.color)&&r.color>=0&&r.color<COLORS.length;
+function colors(){const m=new Map,n=COLORS.map(()=>0),next=()=>n.indexOf(Math.min(...n));for(const[id,r]of rows)if(has(r)){m.set(id,r.color);n[r.color]++}
+ for(const id of[...rows.keys()].sort())if(!m.has(id)){const c=next();m.set(id,c);n[c]++}return{of:id=>m.get(id),next:next()}}
+function draw(){const cs=colors();const a=document.activeElement,f=a?.dataset?.a&&[a.dataset.a,a.closest('tr').dataset.id];
  const all=[...rows],q=$('q').value.trim().toLowerCase(),s=$('sort').value;
  $('sp').textContent=all.length;$('sv').textContent=all.reduce((n,[,r])=>n+r.videos+(r.done||0),0);$('so').textContent=money(all.reduce((n,[,r])=>n+Math.round(r.owed*100),0)/100);$('cur').value=cur;
  const l=all.filter(([,r])=>(r.name+' '+(r.note||'')).toLowerCase().includes(q)).sort(([,x],[,y])=>(s=='name'?0:y[s]-x[s])||x.name.localeCompare(y.name));
- $('rows').innerHTML=l.map(([id,r])=>`<tr data-id="${esc(id)}"><td class="nm">${esc(r.name)}${r.price?`<small>${esc(tr('{m} per video',{m:money(r.price)}))}</small>`:`<div><button class="set" data-a="price">${tr('Set price per video')}</button></div>`}${r.note?`<small>${esc(r.note)}</small>`:''}</td><td><span class="step"><button data-a="less" aria-label="${esc(tr('One video fewer for {n}',{n:r.name}))}"${r.videos?'':' disabled'}>−</button><b>${esc(r.videos)}</b><button data-a="more" aria-label="${esc(tr('One video more for {n}',{n:r.name}))}">+</button></span></td><td class="${r.owed?'owe':''}">${esc(r.owed||r.videos?money(r.owed):tr('Settled'))}</td><td class="acts">${r.owed||r.videos?`<button data-a="paid">${tr('Mark paid')}</button> `:''}<button data-a="edit">${tr('Edit')}</button></td></tr>`).join('');
+ $('rows').innerHTML=l.map(([id,r])=>`<tr data-id="${esc(id)}"><td class="nm"><span class="tag" style="background:${COLORS[cs.of(id)]}">${esc(r.name)}</span>${r.price?`<small>${esc(tr('{m} per video',{m:money(r.price)}))}</small>`:`<div><button class="set" data-a="price">${tr('Set price per video')}</button></div>`}${r.note?`<small>${esc(r.note)}</small>`:''}</td><td><span class="step"><button data-a="less" aria-label="${esc(tr('One video fewer for {n}',{n:r.name}))}"${r.videos?'':' disabled'}>−</button><b>${esc(r.videos)}</b><button data-a="more" aria-label="${esc(tr('One video more for {n}',{n:r.name}))}">+</button></span></td><td class="${r.owed?'owe':''}">${esc(r.owed||r.videos?money(r.owed):tr('Settled'))}</td><td class="acts">${r.owed||r.videos?`<button data-a="paid">${tr('Mark paid')}</button> `:''}<button data-a="edit">${tr('Edit')}</button></td></tr>`).join('');
  $('tbl').hidden=!l.length;$('empty').hidden=!!l.length;$('emptyt').say=!loaded?'Loading entries…':all.length?'No match':'No one here yet';$('emptyp').say=!loaded?'':all.length?'Try another name or note.':'Add the first person with their videos and what they owe.';
  $('bad').say=bad?tr('{n} entries could not be read with this key.',{n:bad}):'';
  if(f)$('rows').querySelector(`tr[data-id="${CSS.escape(f[1])}"] [data-a="${f[0]}"]`)?.focus()}
@@ -316,14 +324,15 @@ function cents(n){return Math.round(n*100)/100}
 
 const amt=n=>n?(Number.isInteger(n)?String(n):n.toFixed(2)):'';let owedTyped=false;
 function form(id,price){editing=id;owedTyped=false;const r=rows.get(id)||{name:'',videos:'',owed:0,note:''};$('dt').say=id?'Edit person':'Add person';$('fn').value=r.name;$('fp').value=amt(r.price);$('fv').value=r.videos;$('fo').value=id?amt(r.owed)||'0':'';$('ft').value=r.note||'';$('fd').value=r.done||0;$('fdl').hidden=!id;$('ferr').say='';
- $('fh').say=id?'Changes by itself when you change the number of videos.':'Fills in by itself: price × videos. You can change it.';$('del').hidden=!id;$('dlg').showModal();$(price?'fp':'fn').focus()}
+ $('fh').say=id?'Changes by itself when you change the number of videos.':'Fills in by itself: price × videos. You can change it.';$('del').hidden=!id;const cs=colors(),pick=id?cs.of(id):cs.next;
+ $('sw').innerHTML=COLORS.map((c,i)=>`<input type="radio" name="color" id="c${i}" value="${i}" style="--c:${c}" aria-label="${esc(tr('Color {n}',{n:i+1}))}"${i==pick?' checked':''}>`).join('');$('dlg').showModal();$(price?'fp':'fn').focus()}
 // Fill in the amount owed until the person types their own.
 function fill(){if(owedTyped)return;const p=num($('fp').value),v=$('fv').value.trim()||'0';if(!(p>=0)||!/^\d{1,7}$/.test(v))return;const r=rows.get(editing);$('fo').value=amt(r?Math.max(0,cents(r.owed+(v-r.videos)*p)):cents(v*p))||'0'}
 $('fp').oninput=$('fv').oninput=fill;$('fo').oninput=()=>{owedTyped=$('fo').value.trim()!=''};
 $('add').onclick=()=>form(null);$('cancel').onclick=()=>$('dlg').close();
 $('edit').onsubmit=e=>{e.preventDefault();const name=$('fn').value.trim(),v=$('fv').value.trim()||'0',owed=num($('fo').value),price=num($('fp').value),done=$('fd').value.trim()||'0';
  const er=!name?'Enter a name.':!(price>=0)?'Enter the price as a number, such as 100.':!/^\d{1,7}$/.test(v)||!/^\d{1,7}$/.test(done)?'Videos must be a whole number, such as 12.':!(owed>=0)?'Enter the amount as a number, such as 250 or 250.50.':'';$('ferr').say=er;if(er)return;
- save(editing||crypto.randomUUID(),{name,price,videos:+v,done:+done,owed,note:$('ft').value.trim()});$('dlg').close()};
+ save(editing||crypto.randomUUID(),{name,price,videos:+v,done:+done,color:+$('edit').elements.color.value,owed,note:$('ft').value.trim()});$('dlg').close()};
 $('del').onclick=()=>{const id=editing,r=rows.get(id);$('dlg').close();if(!r)return;save(id,null);toast(tr('{n} deleted',{n:r.name}),()=>save(id,r))};
 
 function hideToast(){clearTimeout(tt);$('toast').hidden=true}
